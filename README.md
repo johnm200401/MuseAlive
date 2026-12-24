@@ -5,6 +5,10 @@
 > 這是獨立的社群專案，跟 Meta 無關，也沒有經過 Meta 認可。
 > *A Windows desktop companion for your own Muse agent. Independent community project, not affiliated with or endorsed by Meta.*
 
+![打字之後，角色先想一下，再開口說話，文字跟著聲音出來](docs/demo.gif)
+
+*GIF 沒有聲音。畫面裡的角色和對話都是示範用的，程式裡沒有附。*
+
 > **先看這裡：第一次配對需要開一次 Linux**（可以用隨身碟開 Ubuntu，不用安裝）。只做一次，之後都在 Windows 上用。Windows 不讓程式自訂藍牙名稱，手機的 Muse App 找不到，所以目前沒辦法直接在 Windows 上配對。
 
 ## 有什麼
@@ -14,6 +18,10 @@
 - 懸浮小窗和小頭像
 - 翻譯可以用這台電腦的 LM Studio，或 xAI
 - 相簿、每天自動備份
+
+| 大視窗 | 懸浮小窗 |
+|---|---|
+| <img src="docs/main.png" width="560" alt="大視窗：上面是角色，下面是聊天"> | <img src="docs/mini.png" width="230" alt="懸浮小窗"> |
 
 **不附**聲音、模型、角色圖片和影片，要自己準備。沒有聲音也可以只當聊天視窗用。
 
@@ -48,6 +56,12 @@
 1. 用記事本打開程式資料夾的 `settings.json`，把 `sovits_dir` 改成你的 GPT-SoVITS 位置，例如 `"D:/GPT-SoVITS"`。
 2. 放一段 3 到 10 秒的錄音，取名 `ref.wav`。
 3. 重新啟動，在「設定 → 聲音」選兩個模型，填參考台詞。
+
+<img src="docs/settings-voice.png" width="560" alt="設定的聲音分頁：選兩個聲音模型，填參考台詞">
+
+翻譯在「設定 → 翻譯」選：
+
+<img src="docs/settings-translate.png" width="560" alt="設定的翻譯分頁">
 
 請只用你有權使用的聲音。
 
