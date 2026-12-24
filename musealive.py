@@ -2374,23 +2374,56 @@ def sovits_python(cfg):
     return tool(cfg, "runtime/python.exe")
 
 
+# 不跳瀏覽器分頁，其他照原本的方式打開推理頁面
+QUIET_PAGE = ("import runpy, sys, webbrowser; webbrowser.open = lambda *a, **k: True; sys.path[:0] = ['.', 'GPT_SoVITS']; "
+              "sys.argv = ['GPT_SoVITS/inference_webui.py', 'zh_CN']; runpy.run_path(sys.argv[0], run_name='__main__')")
+VOICE = {}      # 小夥伴自己打開的 GPT-SoVITS
+
+
+def die_together(p):
+    """小夥伴不管怎麼結束，這個程式都跟著結束，不會留在背後占顯示卡。"""
+    class Limit(ctypes.Structure):
+        _fields_ = [("times", ctypes.c_int64 * 2), ("flags", ctypes.c_uint32), ("sizes", ctypes.c_size_t * 2), ("count", ctypes.c_uint32),
+                    ("cpus", ctypes.c_size_t), ("priority", ctypes.c_uint32 * 2), ("io", ctypes.c_uint64 * 6), ("memory", ctypes.c_size_t * 4)]
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateJobObjectW.restype = ctypes.c_void_p
+    k.CreateJobObjectW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p]
+    k.SetInformationJobObject.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_uint32]
+    k.AssignProcessToJobObject.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    job, limit = k.CreateJobObjectW(None, None), Limit(flags=0x2000)        # 0x2000：小夥伴結束時一起關掉
+    if not (job and k.SetInformationJobObject(job, 9, ctypes.byref(limit), ctypes.sizeof(limit)) and k.AssignProcessToJobObject(job, int(p._handle))):
+        log.warning("小夥伴結束時，GPT-SoVITS 可能不會一起關掉（%s）", ctypes.get_last_error())
+    return job
+
+
 def start_sovits(cfg):
-    """打開 GPT-SoVITS 的推理頁面。已經開著就不動。"""
+    """在背後打開 GPT-SoVITS 的推理頁面，沒有視窗也不跳分頁。已經開著就不動。"""
     port = urllib.parse.urlsplit(cfg["sovits_url"]).port
     try:
         socket.create_connection(("127.0.0.1", port), timeout=2).close()
         return
     except OSError:
         pass
-    if not sovits_python(cfg):
+    exe = sovits_python(cfg)
+    if not exe:
         return log.warning("找不到 GPT-SoVITS：%s", cfg["sovits_dir"])
     env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "VIRTUAL_ENV", "MUSEALIVE"))}
-    small = subprocess.STARTUPINFO(dwFlags=subprocess.STARTF_USESHOWWINDOW, wShowWindow=7)      # 縮到最小
-    subprocess.Popen(["cmd", "/k", "runtime\\python.exe", "-s", "GPT_SoVITS\\inference_webui.py", "zh_CN"], cwd=cfg["sovits_dir"],
-                     env={**env, "infer_ttswebui": str(port), "is_share": "False", "PYTHONUTF8": "1",
-                          "PATH": str(Path(cfg["sovits_dir"]) / "runtime") + os.pathsep + env.get("PATH", "")}, startupinfo=small,
-                     creationflags=subprocess.CREATE_NEW_CONSOLE)
-    log.info("已打開 GPT-SoVITS，載入大約要一分鐘")
+    ErrorFile.DIR.mkdir(exist_ok=True)
+    # 只留錯誤訊息，每次打開重新記。一般訊息裡有念的台詞，不存
+    with open(ErrorFile.DIR / "語音程式.txt", "wb") as err:
+        VOICE["p"] = subprocess.Popen([str(exe), "-s", "-c", QUIET_PAGE], cwd=cfg["sovits_dir"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=err,
+                                      env={**env, "infer_ttswebui": str(port), "is_share": "False", "PYTHONUTF8": "1", "TQDM_DISABLE": "1",
+                                           "PATH": str(exe.parent) + os.pathsep + env.get("PATH", "")}, creationflags=subprocess.CREATE_NO_WINDOW)
+    VOICE["job"] = die_together(VOICE["p"])
+    log.info("已在背後打開 GPT-SoVITS，載入大約要一分鐘")
+
+
+def stop_sovits():
+    """關掉小夥伴自己打開的 GPT-SoVITS。別人開的不動。"""
+    p = VOICE.pop("p", None)
+    if p:
+        p.kill()
+        p.wait(5)
 
 
 class ErrorFile(logging.Handler):
@@ -2633,6 +2666,7 @@ async def main():
         await gadget.run()
     finally:
         task.cancel()
+        stop_sovits()
 
 
 if __name__ == "__main__":

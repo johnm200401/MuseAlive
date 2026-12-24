@@ -207,7 +207,7 @@ body.touch #big .bar{position:absolute;left:0;right:0;bottom:0;display:flex!impo
 <label>聲音模型（GPT）<select id="sgpt"></select></label>
 <label>聲音模型（SoVITS）<select id="ssvt"></select></label>
 <label>參考台詞（日文）<input id="sref" maxlength="500" autocomplete="off"><small id="sreft"></small></label>
-<label class="sw" id="ssovl"><input id="ssov" type="checkbox"><span>小夥伴啟動時順便打開 GPT-SoVITS<small>會占用顯示卡記憶體。下次啟動小夥伴時生效</small></span></label>
+<label class="sw" id="ssovl"><input id="ssov" type="checkbox"><span>小夥伴啟動時順便打開 GPT-SoVITS<small>在背後執行，看不到視窗，小夥伴完全結束時一起關掉。會占用顯示卡記憶體。下次啟動小夥伴時生效</small></span></label>
 </section>
 <section id="pg-trans" role="tabpanel" aria-labelledby="tab-trans" hidden>
 <label>用誰翻譯成日文<select id="strl"><option value="lm">LM Studio（這台電腦）</option><option value="xai">xAI（雲端，照用量收費）</option></select><small>選 xAI 時，xAI 沒回應會自動改用 LM Studio，過幾分鐘再試 xAI</small></label>
