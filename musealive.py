@@ -96,8 +96,10 @@ def write_safe(p, text):
 
 def tool(cfg, name):
     """GPT-SoVITS 資料夾裡的程式。沒有設定資料夾、或沒有這個檔案就是 None。"""
-    f = Path(cfg["sovits_dir"]) / name if cfg["sovits_dir"] else None
-    return f if f and f.is_absolute() and f.is_file() else None
+    home = Path(cfg["sovits_dir"]) if cfg["sovits_dir"] else None
+    if not home or not home.is_absolute():
+        return None
+    return next((f for f in (home / name, home / "runtime" / name) if f.is_file()), None)       # 新版的 ffmpeg 放在 runtime 裡
 
 
 def load_settings():
@@ -2385,7 +2387,8 @@ def start_sovits(cfg):
     env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "VIRTUAL_ENV", "MUSEALIVE"))}
     small = subprocess.STARTUPINFO(dwFlags=subprocess.STARTF_USESHOWWINDOW, wShowWindow=7)      # 縮到最小
     subprocess.Popen(["cmd", "/k", "runtime\\python.exe", "-s", "GPT_SoVITS\\inference_webui.py", "zh_CN"], cwd=cfg["sovits_dir"],
-                     env={**env, "infer_ttswebui": str(port), "is_share": "False"}, startupinfo=small,
+                     env={**env, "infer_ttswebui": str(port), "is_share": "False", "PYTHONUTF8": "1",
+                          "PATH": str(Path(cfg["sovits_dir"]) / "runtime") + os.pathsep + env.get("PATH", "")}, startupinfo=small,
                      creationflags=subprocess.CREATE_NEW_CONSOLE)
     log.info("已打開 GPT-SoVITS，載入大約要一分鐘")
 

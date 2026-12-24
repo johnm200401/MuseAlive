@@ -32,7 +32,7 @@
 | Windows 10 或 11、Python 3.10 以上 | 執行程式 | 要 |
 | Muse 帳號和自己的 SDK token | 連到你的 Muse | 要 |
 | 能開 Linux 的電腦和藍牙（可以用隨身碟開 Ubuntu） | 只有配對時用一次 | 要 |
-| GPT-SoVITS 和聲音模型 | 念出聲音，用 V3 測試過 | 想聽聲音才要 |
+| GPT-SoVITS 和聲音模型 | 念出聲音，用 V2 ProPlus 和 V3 測試過 | 想聽聲音才要 |
 | LM Studio 或 xAI 金鑰 | 翻成日文 | 想聽聲音才要 |
 
 ## 安裝
@@ -55,11 +55,15 @@
 
 聲音由你電腦上的 [GPT-SoVITS](https://github.com/RVC-Boss/GPT-SoVITS) 合成，MuseAlive 把日文台詞送過去，再把聲音拿回來播。所以除了聲音模型，也要有 GPT-SoVITS。
 
-1. 下載 [GPT-SoVITS 的 Windows 整合包](https://huggingface.co/lj1995/GPT-SoVITS-windows-package/resolve/main/GPT-SoVITS-v3lora-20250228.7z?download=true)（V3，測試過的就是這一包，約 6.8 GB），解壓縮。
-2. 把你的兩個模型檔放進整合包的資料夾：
-   - `.ckpt` 放進 `GPT_weights_v3`
-   - `.pth` 放進 `SoVITS_weights_v3`
-3. 用記事本打開 MuseAlive 程式資料夾的 `settings.json`，把 `sovits_dir` 改成整合包的位置，斜線用 `/`，例如 `"E:/AI/GPT-SoVITS-v3lora-20250228"`。
+1. 看你的聲音模型是用哪一版練的，下載對應的 GPT-SoVITS Windows 整合包，解壓縮。還沒有模型的話，建議用 V2 ProPlus，實測念得比較快。
+
+   | 聲音模型 | 測試過的整合包 | `.ckpt` 放進 | `.pth` 放進 |
+   |---|---|---|---|
+   | **V2 ProPlus** | [v5-20261005](https://huggingface.co/lj1995/GPT-SoVITS-windows-package/resolve/main/GPT-SoVITS-v5-20261005.7z?download=true)（約 10.9 GB） | `GPT_weights_v2ProPlus` | `SoVITS_weights_v2ProPlus` |
+   | **V3** | [v3lora-20250228](https://huggingface.co/lj1995/GPT-SoVITS-windows-package/resolve/main/GPT-SoVITS-v3lora-20250228.7z?download=true)（約 6.8 GB） | `GPT_weights_v3` | `SoVITS_weights_v3` |
+
+2. 把你的兩個模型檔放進整合包裡，位置看上面的表，沒有那個資料夾就自己建一個。`.pth` 不能跨版本用，V3 練的不能當成 V2 ProPlus，要重練。
+3. 用記事本打開 MuseAlive 程式資料夾的 `settings.json`，把 `sovits_dir` 改成整合包的位置，斜線用 `/`，例如 `"E:/AI/GPT-SoVITS-v5-20261006"`。要選到裡面看得到 `runtime` 的那一層。
 4. 準備一段 3 到 10 秒的日文錄音，取名 `ref.wav`，放進 MuseAlive 的程式資料夾。
 5. 重新啟動 MuseAlive，在「設定 → 聲音」選兩個模型，「參考台詞」填錄音裡說的那句話，要一字不差，再勾「小夥伴啟動時順便打開 GPT-SoVITS」。
 6. 再重新啟動一次，等 GPT-SoVITS 開好，就會念出聲音。
@@ -72,7 +76,7 @@
 
 沒有聲音的話，先看這幾點：
 
-- 只用 **V3** 測試過。V2、V2Pro、V4、V5 不一定能用。
+- **V2 ProPlus** 和 **V3** 測試過。V5 接得上，但我們沒有訓練、直接用它附的聲音念日文時，`v5dev` 比較常念錯。V2、V2Pro、V4 沒有測試過。
 - 目前只會念**日文**。
 - 自動打開只支援整合包。自己從原始碼安裝的，要自己先開好推理頁面（連接埠 9872）。
 - 自己打開推理頁面的話，介面語言要用**簡體中文**，不然可能接不上。

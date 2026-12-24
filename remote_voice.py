@@ -86,10 +86,16 @@ def main():
         except OSError:
             pass
 
+    def more():
+        """新版 GPT-SoVITS（2026 年 10 月起）多了三格：加速、閃電注意力、CFG。舊版沒有，多給會出錯。"""
+        with call("/info") as r:
+            n = len(json.load(r)["named_endpoints"]["/get_tts_wav"]["parameters"])
+        return [True, False, None][:max(0, n - 16)]
+
     def speak():
         return run("get_tts_wav", [
             {"path": memo[key], "orig_name": "ref.wav", "meta": {"_type": "gradio.FileData"}},
-            a.ref_text, "日文", a.text, "日文", "凑四句一切", 15, 1, 1, False, a.speed, False, None, a.steps, False, 0.3])()
+            a.ref_text, "日文", a.text, "日文", "凑四句一切", 15, 1, 1, False, a.speed, False, None, a.steps, False, 0.3, *more()])()
 
     try:
         gpt = None if a.keep else run("change_gpt_weights", [a.gpt], a.connect_timeout)
