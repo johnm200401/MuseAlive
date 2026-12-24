@@ -53,15 +53,29 @@
 
 ## 設定聲音
 
-1. 用記事本打開程式資料夾的 `settings.json`，把 `sovits_dir` 改成你的 GPT-SoVITS 位置，例如 `"D:/GPT-SoVITS"`。
-2. 放一段 3 到 10 秒的錄音，取名 `ref.wav`。
-3. 重新啟動，在「設定 → 聲音」選兩個模型，填參考台詞。
+聲音由你電腦上的 [GPT-SoVITS](https://github.com/RVC-Boss/GPT-SoVITS) 合成，MuseAlive 把日文台詞送過去，再把聲音拿回來播。所以除了聲音模型，也要有 GPT-SoVITS。
+
+1. 下載 [GPT-SoVITS 的 Windows 整合包](https://huggingface.co/lj1995/GPT-SoVITS-windows-package/resolve/main/GPT-SoVITS-v3lora-20250228.7z?download=true)（V3，測試過的就是這一包，約 6.8 GB），解壓縮。
+2. 把你的兩個模型檔放進整合包的資料夾：
+   - `.ckpt` 放進 `GPT_weights_v3`
+   - `.pth` 放進 `SoVITS_weights_v3`
+3. 用記事本打開 MuseAlive 程式資料夾的 `settings.json`，把 `sovits_dir` 改成整合包的位置，斜線用 `/`，例如 `"E:/AI/GPT-SoVITS-v3lora-20250228"`。
+4. 準備一段 3 到 10 秒的日文錄音，取名 `ref.wav`，放進 MuseAlive 的程式資料夾。
+5. 重新啟動 MuseAlive，在「設定 → 聲音」選兩個模型，「參考台詞」填錄音裡說的那句話，要一字不差，再勾「小夥伴啟動時順便打開 GPT-SoVITS」。
+6. 再重新啟動一次，等 GPT-SoVITS 開好，就會念出聲音。
+
+還要在「設定 → 翻譯」選好 LM Studio 或 xAI，才有日文可以念。
 
 <img src="docs/settings-voice.png" width="560" alt="設定的聲音分頁：選兩個聲音模型，填參考台詞">
 
-翻譯在「設定 → 翻譯」選：
-
 <img src="docs/settings-translate.png" width="560" alt="設定的翻譯分頁">
+
+沒有聲音的話，先看這幾點：
+
+- 只用 **V3** 測試過。V2、V2Pro、V4、V5 不一定能用。
+- 目前只會念**日文**。
+- 自動打開只支援整合包。自己從原始碼安裝的，要自己先開好推理頁面（連接埠 9872）。
+- 自己打開推理頁面的話，介面語言要用**簡體中文**，不然可能接不上。
 
 請只用你有權使用的聲音。
 
