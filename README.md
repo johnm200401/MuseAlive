@@ -5,6 +5,8 @@
 > 這是獨立的社群專案，跟 Meta 無關，也沒有經過 Meta 認可。
 > *A Windows desktop companion for your own Muse agent. Independent community project, not affiliated with or endorsed by Meta.*
 
+> **先看這裡：第一次配對需要開一次 Linux**（可以用隨身碟開 Ubuntu，不用安裝）。只做一次，之後都在 Windows 上用。Windows 不讓程式自訂藍牙名稱，手機的 Muse App 找不到，所以目前沒辦法直接在 Windows 上配對。
+
 ## 有什麼
 
 - 聊天、分話題、圖片和檔案、語音輸入、訊息通知
