@@ -38,6 +38,8 @@ struct Shell {
     normal: Mutex<Option<(PhysicalPosition<i32>, PhysicalSize<u32>, bool)>>,
     /// 小窗這次打開時在哪裡，收起來時才知道被拖了多遠。
     opened: Mutex<Option<PhysicalPosition<i32>>>,
+    /// 小窗不要一直在最上面。網頁記著使用者的選擇，打開時會告訴外殼。
+    under: AtomicBool,
 }
 
 const SETTLE: Duration = Duration::from_millis(200);
@@ -180,7 +182,6 @@ fn set_mode(app: &AppHandle, to: u8) {
                     w.hide()?;
                 }
                 MINI => {
-                    make_room(app, &w)?;
                     *y.opened.lock().unwrap() = Some(w.outer_position()?);
                     w.show()?;
                     w.set_focus()?;
@@ -213,8 +214,7 @@ fn shrink(app: &AppHandle, w: &WebviewWindow) -> tauri::Result<()> {
     w.set_min_size(Some(MINI_MIN))?;
     w.set_size(size)?;
     w.set_position(pos)?;
-    w.set_always_on_top(true)?;
-    w.set_skip_taskbar(true)?;
+    stay_on_top(app, w)?;
     if let Some(p) = app.get_webview_window("pill") {
         p.set_position(match pill {
             Some(at) => at,
@@ -222,6 +222,13 @@ fn shrink(app: &AppHandle, w: &WebviewWindow) -> tauri::Result<()> {
         })?;
     }
     Ok(())
+}
+
+/// 小窗要不要一直在最上面。不要的話會被別的視窗蓋住，所以在工作列留一個圖示，才找得回來。
+fn stay_on_top(app: &AppHandle, w: &WebviewWindow) -> tauri::Result<()> {
+    let top = !app.state::<Shell>().under.load(Ordering::SeqCst);
+    w.set_always_on_top(top)?;
+    w.set_skip_taskbar(top)
 }
 
 /// 小窗開著時被拖走多遠，藏起來的小頭像也移多遠，收起來才會在附近出現。沒拖過就回到原來的地方。
@@ -288,22 +295,6 @@ fn fit(x: i32, y: i32, size: PhysicalSize<u32>, a: Area) -> PhysicalPosition<i32
     PhysicalPosition::new(x.clamp(a.0, a.0.max(a.2 - size.width as i32)), y.clamp(a.1, a.1.max(a.3 - size.height as i32)))
 }
 
-/// 小窗想放在 x、y；會蓋住小頭像 o 的話改放到旁邊，才按得到。
-fn clear_of(o: Area, x: i32, y: i32, size: PhysicalSize<u32>, a: Area) -> PhysicalPosition<i32> {
-    if x < o.2 && o.0 < x + size.width as i32 && y < o.3 && o.1 < y + size.height as i32 {
-        beside(o, size, a)
-    } else {
-        PhysicalPosition::new(x, y)
-    }
-}
-
-/// 小窗打開時留在原處，除非會蓋住小頭像。
-fn make_room(app: &AppHandle, w: &WebviewWindow) -> tauri::Result<()> {
-    let Some(p) = app.get_webview_window("pill") else { return Ok(()) };
-    let at = w.outer_position()?;
-    w.set_position(clear_of(rect(&p)?, at.x, at.y, w.outer_size()?, work_area(&p)?))
-}
-
 /// 拖小頭像：跟著滑鼠走，直到放開。小窗也跟著走，收起來的時候也一樣。hold 是滑鼠按在小頭像的哪裡。
 /// 不用 Windows 內建的拖動，小頭像才不會被貼齊放大。
 fn carry(app: &AppHandle, p: &WebviewWindow, hold: (i32, i32)) -> tauri::Result<()> {
@@ -322,8 +313,7 @@ fn carry(app: &AppHandle, p: &WebviewWindow, hold: (i32, i32)) -> tauri::Result<
                 last = at;
                 p.set_position(at)?;
                 if !full {
-                    let to = fit(at.x + m.x - from.x, at.y + m.y - from.y, mini, a);
-                    w.set_position(clear_of((at.x, at.y, at.x + size.width as i32, at.y + size.height as i32), to.x, to.y, mini, a))?;
+                    w.set_position(fit(at.x + m.x - from.x, at.y + m.y - from.y, mini, a))?;
                 }
             }
         }
@@ -579,6 +569,17 @@ fn command(app: &AppHandle, url: &Url) {
         "pill" => {
             let app = app.clone();
             std::thread::spawn(move || set_mode(&app, if app.state::<Shell>().mode.load(Ordering::SeqCst) == MINI { PILL } else { MINI }));
+        }
+        "top" => {
+            let app = app.clone();
+            app.state::<Shell>().under.store(url.path() == "/0", Ordering::SeqCst);
+            std::thread::spawn(move || {
+                let y = app.state::<Shell>();
+                let _one = y.changing.lock().unwrap();
+                if let (true, Some(w)) = (y.mode.load(Ordering::SeqCst) != BIG, app.get_webview_window("main")) {
+                    let _ = stay_on_top(&app, &w);
+                }
+            });
         }
         "drag" => {
             if let Some(w) = app.get_webview_window("main") {

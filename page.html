@@ -131,7 +131,7 @@ body.chat #mic2{display:none}
 #mb{position:fixed;z-index:3;top:0;left:0;right:0;display:none;gap:4px;align-items:center;padding:6px;transition:opacity .4s;background:linear-gradient(#050918cc,#05091800)}body.mini #mb{display:flex;transform:translateY(-105%);transition:transform .22s ease-out}body.mini.near #mb{transform:none}
 #mb i{width:10px;height:10px;border-radius:50%;background:#7c88ad;margin:0 auto 0 8px;flex:none}#mb i.ok{background:#7fe0b2}#mb i.bad{background:none;box-shadow:inset 0 0 0 2px #ffb36b}#mb .ic{width:38px;height:38px}#mb .ic svg{width:19px;height:19px}body:not(.talk) #mstop{display:none}
 /* 小窗太窄放不下時，相簿和私人模式改放在話題選單裡 */
-@media(max-width:399px){#mpriv,#malb{display:none}body.mini #ts .quick{display:grid!important;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 20px}}
+@media(max-width:399px){#mpriv,#malb,#mtop{display:none}body.mini #ts .quick{display:grid!important;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 20px}}
 body.mini #top,body.mini #show{display:none}body.mini .v{object-fit:cover;object-position:50% 12%}
 body.mini #side{height:clamp(170px,var(--chm,58dvh),calc(100dvh - 52px))}body.mini.folded #side{height:auto}
 body.mini #grip{width:64px;margin-left:-32px}body.mini #grip::before{left:10px;right:10px}body.mini #tp{max-width:calc(50% - 32px)}body.folded #tp{max-width:calc(100% - 60px)}body.mini #tp{gap:5px;min-height:42px;padding:0 0 0 12px}body.mini #log{padding:10px 12px}body.mini form{padding:8px;gap:6px}body.mini form button{padding:0 14px}#mb .ic{width:36px;height:36px}@media(max-width:319px){#mb .ic{width:32px;height:32px}}body.mini form .ic{width:42px;height:42px;min-height:42px;padding:0}
@@ -189,6 +189,7 @@ body.touch #big .bar{position:absolute;left:0;right:0;bottom:0;display:flex!impo
 <button class="ic" id="mstop" type="button" aria-label="停止這句" title="停止這句"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
 <button class="ic" id="mpriv" type="button" aria-label="私人模式" title="私人模式：藏起聊天和字幕，不出聲"><svg viewBox="0 0 24 24"><path d="M3 12s3.500-6 9-6 9 6 9 6-3.500 6-9 6-9-6-9-6z"/><path d="M4 20 20 4"/></svg></button>
 <button class="ic" id="malb" type="button" aria-label="相簿" title="相簿"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="15" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v11M3 16l4.500-4 4 3.500 2.500-2 4 3.500"/></svg></button>
+<button class="ic" id="mtop" type="button" aria-label="小窗置頂"><svg viewBox="0 0 24 24"><path d="M9 4h6l-1 6 4 4H6l4-4zM12 14v6"/></svg></button>
 <button class="ic" id="mgear" type="button" aria-label="設定" title="設定"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></svg></button>
 <button class="ic" id="mpill" type="button" aria-label="縮小，只留小頭像" title="縮小，只留小頭像"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
 <button class="ic" id="mbig" type="button" aria-label="變回大視窗" title="變回大視窗"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button>
@@ -217,6 +218,7 @@ body.touch #big .bar{position:absolute;left:0;right:0;bottom:0;display:flex!impo
 <label>角色的名字<input id="sname" maxlength="20" autocomplete="off" placeholder="小夥伴"><small>重新啟動後生效</small></label>
 <label>字體大小 <output id="ofs"></output><input id="lfs" type="range" min="80" max="160" step="5"></label>
 <label id="spilll" hidden>小藥丸大小 <output id="opill"></output><input id="lpill" type="range" min="60" max="250" step="10"><small>在小藥丸上滾滾輪也可以調</small></label>
+<label class="sw" id="stopl" hidden><input id="stoptop" type="checkbox"><span>小窗一直在最上面<small>關掉的話，別的視窗可以蓋住小窗，工作列會有它的圖示。勾了馬上生效</small></span></label>
 <label>背景變暗 <output id="odark"></output><input id="ldark" type="range" min="0" max="85" step="5"></label>
 <label>聊天視窗透明度 <output id="oclear"></output><input id="lclear" type="range" min="0" max="90" step="5"><small>外觀只管這一台，拉了馬上生效</small></label>
 <label class="sw"><input id="scap" type="checkbox"><span>收起介面時還是顯示字幕<small>只管這一台，勾了馬上生效</small></span></label>
@@ -335,13 +337,16 @@ state="idle";loadClips();
 /* 聲音與字幕 */
 const setv=(m,v)=>{m.vv=v;m.volume=v};const player=new Audio(),line=[],els={};let playing=false,muted=keep("mute")==="1",priv=keep("priv")==="1",bare=keep("bare")==="1",rec=null,capTimer;
 const words=t=>{const q=[...t.matchAll(/「([^「」]+)」/g)].map(m=>m[1]);return(q.length?q.join("\n"):t).replace(/\*\*|`/g,"")};
-function cap(t,hold){if(priv)return;clearTimeout(capTimer);$("cap").textContent=words(t);$("cap").scrollTop=0;$("cap").classList.add("on");if(!hold)capTimer=setTimeout(()=>$("cap").classList.remove("on"),Math.min(30000,6000+t.length*120))}
+/* 字幕跟著聲音一個字一個字出來。還沒念到的字先佔好位置但看不見，框才不會一直變大；太長就跟著捲 */
+let capTick,capText="";const capAll=()=>{if(!capTick)return;clearInterval(capTick);capTick=0;$("cap").textContent=capText};
+function capRun(a){const C=$("cap"),all=[...capText],rest=el("span"),seen=document.createTextNode("");let n=-1;rest.style.visibility="hidden";rest.textContent=capText;C.replaceChildren(seen,rest);const draw=()=>{if(saying!==a)return;const d=player.duration,k=d>0?Math.min(all.length,Math.floor(all.length*player.currentTime/d*1.05)):0;if(k===n)return;n=k;seen.data=all.slice(0,k).join("");rest.textContent=all.slice(k).join("");C.scrollTop=Math.max(0,rest.offsetTop+rest.getClientRects()[0]?.height*1.6-C.clientHeight||0)};clearInterval(capTick);capTick=setInterval(draw,70)}
+function cap(t,hold){if(priv)return;clearTimeout(capTimer);clearInterval(capTick);capTick=0;$("cap").textContent=capText=words(t);$("cap").scrollTop=0;$("cap").classList.add("on");if(!hold)capTimer=setTimeout(()=>$("cap").classList.remove("on"),Math.min(30000,6000+t.length*120))}
 /* 一則會分成好幾句送來（part），念到哪一句，文字就打到哪一句。e.p 是還沒全部顯示的那一則 */
 let saying=null,gapT;const skip=new Set;
 function next(){if(rec||playing||!line.length)return;clearTimeout(gapT);const a=saying=line.shift(),m=els[a.id];playing=true;
-const speak=()=>{if(saying!==a)return;set("talk");if(a.part>=0){m?.p?.start(a);cap(a.text,true)}else if(m)cap(m.text,true);player.src=U("/audio","&id="+a.audio);player.play().catch(()=>saying===a&&end())};
+const speak=()=>{if(saying!==a)return;set("talk");if(a.part>=0){const type=!!m?.p;m?.p?.start(a);cap(a.text,true);if(type&&!priv)capRun(a)}else if(m)cap(m.text,true);player.src=U("/audio","&id="+a.audio);player.play().catch(()=>saying===a&&end())};
 if(a.part>=0&&m?.p)m.p.type(a.at[0],speak);else speak()}      // 前面的場景打完才開口
-function end(){if(!playing)return;playing=false;const a=saying,m=a&&els[a.id];saying=null;m?.p?.stop();if(line.length)return next();
+function end(){if(!playing)return;playing=false;const a=saying,m=a&&els[a.id];saying=null;capAll();m?.p?.stop();if(line.length)return next();
 if(a?.part>=0&&m&&!m.done&&!skip.has(a.id)){clearTimeout(gapT);gapT=setTimeout(rest1,1500);return}      // 下一句還在合成，先別收起說話的樣子
 if(m?.done)m.p?.finish();rest1()}
 function rest1(){if(playing)return;set("idle");clearTimeout(capTimer);capTimer=setTimeout(()=>$("cap").classList.remove("on"),4000)}
@@ -615,7 +620,10 @@ document.addEventListener("fullscreenchange",()=>{if(!APP)widen(!!document.fulls
 if(APP)addEventListener("keydown",e=>{if(e.key==="Escape"&&wide&&!rec&&!document.querySelector("dialog[open]"))widen(false)});
 /* 懸浮小窗：視窗大小由 EXE 改，改好會呼叫 mini() */
 function mini(m){$("small").hidden=false;const on=m>0,p=m===2;pill=p;if(p)for(const d of document.querySelectorAll("dialog[open]"))d.close();const same=on===small;small=on;pillDot(false);if(same)return;if(on&&wide){wide=false;bare=before}layout();const L=$("log");L.scrollTop=1e9;requestAnimationFrame(()=>{L.scrollTop=1e9;downUI()});wake()}
-const shell=c=>location.href="musealive://"+c;$("small").onclick=()=>shell("mini/1");$("mbig").onclick=()=>shell("mini/0");$("mhide").onclick=()=>shell("hide");$("mpill").onclick=()=>shell("mini/2");const pillUI=()=>$("opill").textContent=$("lpill").value+"%";$("spilll").hidden=!APP;$("lpill").oninput=()=>{keep("pillsize",$("lpill").value);pillUI()};$("gear").addEventListener("click",()=>{$("lpill").value=keep("pillsize")||100;pillUI()});$("mgear").onclick=()=>$("gear").click();$("malb").onclick=()=>$("alb").click();$("mstop").onclick=()=>$("stop").click();
+const shell=c=>location.href="musealive://"+c;$("small").onclick=()=>shell("mini/1");$("mbig").onclick=()=>shell("mini/0");$("mhide").onclick=()=>shell("hide");$("mpill").onclick=()=>shell("mini/2");const pillUI=()=>$("opill").textContent=$("lpill").value+"%";$("spilll").hidden=!APP;$("lpill").oninput=()=>{keep("pillsize",$("lpill").value);pillUI()};$("gear").addEventListener("click",()=>{$("lpill").value=keep("pillsize")||100;pillUI()});/* 小窗要不要置頂：記在這台電腦，打開時告訴 EXE。沒選過就是置頂 */
+const topUI=()=>{const on=keep("minitop")!=="0";$("stoptop").checked=on;$("mtop").setAttribute("aria-pressed",on);$("mtop").title=on?"小窗一直在最上面，點一下取消":"別的視窗可以蓋住小窗，點一下改成一直在最上面"},setTop=on=>{keep("minitop",on?1:0);topUI();shell("top/"+(on?1:0))};
+$("stopl").hidden=!APP;$("mtop").onclick=()=>setTop(keep("minitop")==="0");$("stoptop").onchange=e=>setTop(e.target.checked);topUI();if(APP&&keep("minitop")==="0")setTimeout(()=>shell("top/0"),300);
+$("mgear").onclick=()=>$("gear").click();$("malb").onclick=()=>$("alb").click();$("mstop").onclick=()=>$("stop").click();
 /* 小頭像：動超過一點點算拖，不然算點 */
 /* 設定裡的影片：新增、替換、移除。先確定這台播得出來才傳 */
 const VT=[["morning","早上"],["day","白天"],["evening","傍晚"],["night","晚上"]].map(([k,n])=>[k,n,"","沒有，先用待機的"]);let vopen=false;

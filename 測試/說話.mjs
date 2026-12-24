@@ -1,4 +1,4 @@
-// 說話和動畫。第幾項：1 分段念、2 停止、失敗、靜音、3 沒有在做事時 8 秒就顯示、4 關掉「配合語音」、5 先場景再念、6 長場景時點一下和停止、7 不用等聲音的情況、8 都不能翻譯時的提示、9 待機影片每次不同、10 思考影片輪流、11 合成很慢時字會等、13 連著兩則、14 念出聲音才播說話影片
+// 說話和動畫。第幾項：1 分段念、2 停止、失敗、靜音、3 沒有在做事時 8 秒就顯示、4 關掉「配合語音」、5 先場景再念、6 長場景時點一下和停止、7 不用等聲音的情況、8 都不能翻譯時的提示、9 待機影片每次不同、10 思考影片輪流、11 合成很慢時字會等、13 連著兩則、14 念出聲音才播說話影片、15 字幕跟著聲音出來
 import {c,js,ok,g,log,wait,shot,done} from "./共用.mjs";
 const run=async(t,ms,mid)=>{const old=await js("logs.length=0;return $('log').lastElementChild.dataset.m");await g("say",{t});if(mid)await mid();await wait(ms);return js("const old="+JSON.stringify(old)+";logs.splice(0,logs.findIndex(x=>x[5]!==old));const o=[];for(const x of logs){const l=o.at(-1);if(!l||l[2]!==x[2]||l[3]!==x[3]||(l[1]<0)!==(x[1]<0)||l[4]!==x[4])o.push(x)}const f=logs[0][0];return {ch:o.map(x=>[x[0]-f,...x.slice(1,5)].join(',')).join(' '),max:Math.max(...logs.map(x=>x[1])),steps:new Set(logs.map(x=>x[1])).size,mono:logs.every((x,i)=>!i||x[1]>=logs[i-1][1]||x[1]<0&&i<3),end:logs.at(-1),text:$('log').lastElementChild.querySelector('span').textContent}")};
 const A="*走過來* 「你回來了！今天辛苦了喔。我煮了**好喝**的湯，快來喝吧。」（笑）「等你好久了喔！」 *抱住你*";
@@ -42,6 +42,12 @@ await clear();const B="*"+"她慢慢地走到窗邊看著外面的雨".repeat(6)
 }if(part==="6"){let r,h;const heard=()=>js("return Object.values(at).map(x=>x.slice(0,2))"),clear=()=>js("at={}"),B="*"+"她慢慢地走到窗邊看著外面的雨".repeat(6)+"* 「下雨了呢，帶傘了嗎？」";
 await clear();r=await run(B,300,async()=>{await wait(1000);await js("$('wait').click()")});await wait(2500);h=await heard();ok("tap shows all, voice still comes",r.end[1]>90&&h.length===1,r.ch);await wait(2500);
 await clear();await g("say",{t:B});await wait(1500);await js("$('stop').click()");await wait(2500);ok("stop during scene: silent, all text",(await heard()).length===0&&await js("return !playing&&$('log').lastElementChild.querySelector('span').textContent.length>90")===true)}
+if(part==="15"){await js("chat(false);window.C=[];setInterval(()=>{const c=$('cap'),v=c.firstChild?.nodeType===3?c.firstChild.data:'';C.push([saying?.part??-1,v.length,c.textContent.length,c.offsetWidth,c.offsetHeight,c.classList.contains('on'),playing&&player.currentTime>0])},50)");
+await g("say",{t:"*揮手* 「今天的字幕要跟著聲音慢慢出來喔。這是第二句，也是一樣的。」"});let mid=0;for(let i=0;i<60&&!mid;i++){await wait(100);mid=await js("return C.at(-1)[1]>5&&C.at(-1)[1]<C.at(-1)[2]")}await shot(process.env.CAPSHOT||"cap.png");await wait(6500);const C=await js("return C");
+for(const p of[0,1]){const x=C.filter(r=>r[0]===p&&r[5]),n=x.map(r=>r[1]);ok("part "+p+" typed gradually",x.length>10&&n[0]<4&&new Set(n).size>6&&n.every((v,i)=>!i||v>=n[i-1])&&n.at(-1)>=x.at(-1)[2]-1,n.join(" "));ok("part "+p+" box does not move",new Set(x.slice(1).map(r=>r[3]+"x"+r[4])).size===1)}
+ok("all shown at the end",C.at(-1)[1]===C.at(-1)[2]&&!await js("return $('cap').children.length"),C.at(-1));
+await g("say",{t:"「這句念到一半就停，字幕要全部顯示。」"});for(let i=0;i<40&&!await js("return C.at(-1)[6]&&C.at(-1)[1]>3");i++)await wait(100);await js("$('stop').click()");await wait(200);ok("stop shows the whole line",await js("return $('cap').textContent.includes('全部顯示')&&!$('cap').children.length")===true);
+await js("return post('/settings',{pace:false})");await wait(1500);await js("C.length=0");await g("say",{t:"「關掉配合語音，字幕就直接全部出來。」"});await wait(4000);const D=(await js("return C")).filter(r=>r[6]);ok("setting off: at once",D.length>5&&D.every(r=>r[1]===r[2]),D.length)}
 async function post3(){await js("return post('/settings',{pace:false})");ok("saved",(await js("return (await (await fetch(U('/settings'))).json()).pace"))===false);await js("await new Promise(r=>setTimeout(r,2500))")}
 if(part==="4"){await js("return post('/settings',{pace:true})")}
 await done();

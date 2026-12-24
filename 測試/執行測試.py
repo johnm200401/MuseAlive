@@ -9,7 +9,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 SAY = {1: "分段念", 2: "停止和失敗", 3: "等太久", 4: "關掉配合語音", 5: "先場景再念", 6: "長場景", 7: "不用等聲音", 8: "都不能翻譯", 9: "待機影片",
-       10: "思考影片", 11: "合成很慢", 13: "連著兩則", 14: "說話影片"}
+       10: "思考影片", 11: "合成很慢", 13: "連著兩則", 14: "說話影片", 15: "字幕"}
 JOBS = [(f"說話-{v}", ["node", HERE / "說話.mjs", str(k)]) for k, v in SAY.items()] + [
     ("設定分頁", ["node", HERE / "設定分頁.mjs"]), ("翻譯設定", ["node", HERE / "翻譯設定.mjs"]),
     ("翻譯備援", [sys.executable, HERE / "翻譯備援.py"]), ("安全", [sys.executable, HERE / "安全.py"])]
