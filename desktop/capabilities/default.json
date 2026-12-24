@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "網頁不需要直接叫用外殼的任何功能",
+  "windows": ["main"],
+  "permissions": []
+}

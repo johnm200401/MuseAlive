@@ -1,0 +1,19 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>小夥伴傳來的訊息</title>
+<!-- 小頭像旁邊的訊息小框。內容由 page.html 傳過來，這裡量好大小請 EXE 顯示，過一會兒自己收起來 -->
+<style>
+html{background:transparent}body{margin:0;overflow:hidden}
+#tip{position:absolute;left:0;top:0;box-sizing:border-box;width:max-content;max-width:calc(300px*var(--z,1));padding:calc(10px*var(--z,1)) calc(16px*var(--z,1));border:1px solid #f5d98b80;border-radius:calc(16px*var(--z,1));background:#0d1738;color:#eef3ff;font:calc(15px*var(--z,1))/1.5 "Segoe UI","Microsoft JhengHei UI",sans-serif;text-align:left;cursor:pointer;user-select:none}
+#tip:hover{border-color:#f5d98b}#tip span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden;white-space:pre-line;overflow-wrap:anywhere}
+</style>
+<button id="tip" type="button" title="點一下打開"><span></span></button>
+<script>
+const B=document.getElementById("tip"),shell=c=>location.href="musealive://"+c;let id="",text="",hideT,showT,over=false,up=false;
+const hide=()=>{clearTimeout(hideT);clearTimeout(showT);id="";if(up){up=false;shell("tip/0/0")}};
+/* 字多留久一點，滑鼠放在上面就不收 */
+const later=()=>{clearTimeout(hideT);hideT=setTimeout(()=>over?later():hide(),Math.min(20000,6000+text.length*120))};
+const size=()=>Math.min(1.5,Math.max(.85,(+localStorage.getItem("pillsize")||100)/100));
+function show(t){id=t.id;text=t.text.replace(/```[\s\S]*?(```|$)/g,"（程式碼）").replace(/\*\*|__|^#+ |`/gm,"").replace(/\[([^\]]+)\]\([^)]*\)/g,"$1").replace(/\n{2,}/g,"\n").trim().slice(0,400)||t.what;
+clearTimeout(showT);showT=setTimeout(()=>{B.style.setProperty("--z",size());B.firstChild.textContent=text;const r=B.getBoundingClientRect();up=true;shell(`tip/${Math.ceil(r.width)}/${Math.ceil(r.height)}`);later()},150)}
+new BroadcastChannel("pill").onmessage=({data:d})=>{if(!("tip"in d))return;d.tip?show(d.tip):hide()};
+B.onpointerenter=()=>over=true;B.onpointerleave=()=>over=false;B.onclick=()=>{hide();shell("pill")};addEventListener("contextmenu",e=>{e.preventDefault();hide()});
+</script></html>

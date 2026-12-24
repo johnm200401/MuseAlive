@@ -1,0 +1,39 @@
+# 金鑰，絕對不要存進 git
+state/
+token*
+settings.json
+settings.tmp
+
+# 可以重新產生的
+.venv/
+__pycache__/
+
+# 圖片和影片檔案大，不存
+images/*
+!images/put_pictures_here.txt
+videos/*
+!videos/影片說明書.txt
+
+# EXE 可以用 build_exe.bat 重新做
+desktop/target/
+desktop/gen/
+MuseAlive.exe
+desktop.log
+
+# 您的話題清單
+topics.json
+topics.tmp
+desktop.old.log
+
+# 錯誤紀錄
+錯誤紀錄/
+
+# 自己換的小頭像
+face/
+
+
+# 自己的聲音樣本和做好的安裝檔
+album/
+ref*.wav
+dist/
+.公開版

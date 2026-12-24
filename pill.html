@@ -1,0 +1,31 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>小夥伴小頭像</title>
+<!-- 懸浮時一直留在桌面上的小頭像。按一下打開或收起懸浮窗，按住可以拖。聲音和聊天都在 page.html，這裡只負責看 -->
+<style>
+html{background:transparent}body{margin:0;overflow:hidden}
+/* --u 是原本大小的 1px，視窗變大小就跟著變 */
+:root{--u:calc(100vh/72)}
+#pill{position:fixed;inset:calc(4*var(--u));display:flex;align-items:center;gap:calc(10*var(--u));box-sizing:border-box;padding:calc(4*var(--u)) calc(14*var(--u)) calc(4*var(--u)) calc(4*var(--u));border:1px solid #ffffff26;border-radius:99px;background:#0d1738;color:#eef3ff;font:600 calc(18*var(--u)) "Segoe UI","Microsoft JhengHei UI",sans-serif;user-select:none;touch-action:none;cursor:pointer;outline-offset:-3px}
+#pill:hover,#pill.talk{border-color:#f5d98b}#pill.open{background:#1a2a5c}
+#fc{position:relative;height:calc(100% - calc(4*var(--u)));margin-left:calc(2*var(--u));aspect-ratio:1;border-radius:50%;overflow:hidden;flex:none;background:#070d22;box-shadow:0 0 0 2px #7f9ae080;filter:opacity(.999)/* 不加的話，影片的四個角會從圓形外面透出來 */}#fc>*{position:absolute;max-width:none;pointer-events:none}
+#dot{position:absolute;left:calc(50*var(--u));top:calc(4*var(--u));width:calc(14*var(--u));height:calc(14*var(--u));border:2px solid #0d1738;border-radius:50%;background:#f5d98b}#dot[hidden]{display:none}
+</style>
+<button id="pill" type="button"><span id="fc"></span><span>小夥伴</span><i id="dot" hidden></i></button>
+<script>
+const $=i=>document.getElementById(i),P=$("pill"),shell=c=>location.href="musealive://"+c;
+let n=null,size=[1,1],on=false,url="";
+/* 露出哪裡和放大多少，跟設定裡的預覽算法一樣 */
+function view(){if(!n)return;let v={x:.5,y:.5,z:1};try{v={...v,...JSON.parse(localStorage.getItem("face"))}}catch{}
+const r=size[0]/size[1],w=Math.max(r,1)*v.z,h=Math.max(1/r,1)*v.z,s=n.style;s.width=w*100+"%";s.height=h*100+"%";s.left=-(w-1)*v.x*100+"%";s.top=-(h-1)*v.y*100+"%"}
+const play=()=>{if(n?.play)on?n.play().catch(()=>{}):n.pause()};
+async function load(){const r=await fetch("/face"+location.search);if(!r.ok)return;const b=await r.blob(),u=URL.createObjectURL(b),v=b.type.startsWith("video"),m=document.createElement(v?"video":"img");
+if(v){m.muted=m.loop=m.playsInline=true;m.onloadeddata=()=>use(m.videoWidth,m.videoHeight)}else{m.alt="";m.onload=()=>use(m.naturalWidth,m.naturalHeight)}
+const use=(w,h)=>{m.onload=m.onloadeddata=null;if(url)URL.revokeObjectURL(url);url=u;n=m;size=[w,h];$("fc").replaceChildren(m);view();play()};m.src=u}
+load();addEventListener("storage",e=>{if(e.key==="face")view()});
+const C=new BroadcastChannel("pill");C.onmessage=({data:d})=>{if(d.face)return load();if(!("open"in d))return;
+on=d.show;play();P.classList.toggle("open",d.open);P.classList.toggle("talk",d.talk);$("dot").hidden=!d.dot;P.title=(d.dot?"有新訊息，":"")+(d.open?"點一下收起來":"點一下打開")+"，按住可以拖，滾輪可以調大小";P.setAttribute("aria-label",d.open?"收起小夥伴":"打開小夥伴"+(d.dot?"，有新訊息":""));P.setAttribute("aria-expanded",d.open)};C.postMessage({hi:1});
+let grab=null;P.onpointerdown=e=>{if(e.button)return;P.setPointerCapture(e.pointerId);grab={x:e.screenX,y:e.screenY,at:[e.clientX,e.clientY].map(v=>Math.round(v*devicePixelRatio)).join("/")}};P.onpointermove=e=>{if(grab&&e.buttons&&Math.hypot(e.screenX-grab.x,e.screenY-grab.y)>4){const at=grab.at;grab=null;shell("carry/"+at)}};
+P.onpointerup=()=>{if(grab){grab=null;shell("pill")}};P.onkeydown=e=>{if(!e.repeat&&(e.key==="Enter"||e.key===" ")){e.preventDefault();shell("pill")}};addEventListener("contextmenu",e=>e.preventDefault());
+/* 大小：在上面滾滾輪，或從設定拉。存成原本的百分之幾 */
+const pct=()=>Math.min(250,Math.max(60,+localStorage.getItem("pillsize")||100)),fit=()=>shell("pillsize/"+pct());
+addEventListener("wheel",e=>{localStorage.setItem("pillsize",Math.min(250,Math.max(60,pct()+(e.deltaY<0?10:-10))));fit()});addEventListener("storage",e=>{if(e.key==="pillsize")fit()});setTimeout(fit,300);
+</script></html>

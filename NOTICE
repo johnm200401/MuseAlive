@@ -1,0 +1,7 @@
+MuseAlive
+An independent community project. Not affiliated with, made by, or endorsed by Meta.
+"Muse" is a trademark of its owner.
+
+The musegadget/ folder comes from Muse Gadgets (https://github.com/facebookincubator/muse-gadget-sdk),
+Copyright (c) Meta Platforms, Inc. and affiliates, licensed under the Apache License 2.0. See LICENSE.
+Windows compatibility changes are applied at run time by winfix.py; the files in musegadget/ are not edited.

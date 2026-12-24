@@ -1,0 +1,731 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#070d22"><title>小夥伴</title>
+<style>
+:root{--fs:1;--dark:0;--sa:.95;--ba:1;--ink:#070d22;--glass:#0d1738d9;--line:#7f9ae040;--text:#eef3ff;--dim:#aebbe0;--moon:#f5d98b;--sky:#7fb2ff;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:radial-gradient(120% 80% at 50% 110%,#22418f 0,#101f52 38%,#070d22 75%);color:var(--text);font:16px/1.6 system-ui,"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--moon);outline-offset:2px}
+#sky{position:fixed;inset:0;width:100%;height:100%}
+#stage{position:fixed;inset:0;transition:right .35s;container-type:size}
+.v{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .4s}
+.v.on{opacity:1}
+body.fill .v{object-fit:cover;object-position:50% 12%}
+/* 影片填滿時以她為中心：--f 是她在影片裡的左右位置，--w 是影片放大後的寬。靠邊了就停，不會露出空白 */
+body:is(.fill,.mini) video.v{--w:max(100cqw,100cqh*var(--r,1.7778));object-position:clamp(100cqw - var(--w),50cqw - var(--w)*var(--f,.5),0px) 12%}
+img.v{transform-origin:50% 100%;animation:breathe 4.5s ease-in-out infinite}
+body.talk img.v{animation-duration:1.2s}
+@keyframes breathe{50%{transform:scale(1.008,1.014)}}
+#none{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--dim);padding:24px}
+#cap{position:absolute;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:min(900px,calc(100% - 32px));max-height:32%;overflow:auto;padding:14px 24px;border-radius:20px;background:var(--glass);border:1px solid var(--line);font-size:calc(clamp(18px,2.3vw,28px)*var(--fs));line-height:1.5;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere;opacity:0;transition:opacity .4s;pointer-events:none}
+#cap.on{opacity:1;pointer-events:auto}
+#cap small{display:block;color:var(--moon);font-size:14px}
+#dots{position:absolute;left:50%;bottom:max(34px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:9px;padding:14px 20px;border-radius:99px;background:var(--glass);border:1px solid var(--line);opacity:0;transition:opacity .3s;pointer-events:none}
+body.think #dots{opacity:1}
+#dots i,#wait i{width:10px;height:10px;border-radius:50%;background:var(--moon);animation:hop 1.2s infinite}:is(#dots,#wait) i:nth-child(2){animation-delay:.15s}:is(#dots,#wait) i:nth-child(3){animation-delay:.3s}
+/* 聊天展開時，思考的三個點放在最後一則訊息下面 */
+.doing{font-size:calc(15px*var(--fs));line-height:1.35;color:var(--dim);margin-left:4px}.doing:empty,body.priv .doing{display:none}#dots,#wait{align-items:center}#dots i,#wait i{flex:none}
+/* 離線：播 offline 影片，沒有就照常播待機的，只多這幾個字 */
+/* 懸浮窗沒有上面那一條，訊息改在這裡顯示 */
+#toast{display:none}body.mini #toast:not(:empty){display:block;position:absolute;z-index:3;top:56px;left:50%;transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:calc(100% - 24px);padding:6px 16px;border-radius:16px;background:#0d1738;border:1px solid var(--moon);font-size:14px;text-align:center;overflow-wrap:anywhere;pointer-events:none}
+#off{box-sizing:border-box;width:max-content;max-width:min(340px,calc(100% - 32px));text-align:center;text-wrap:balance;position:absolute;top:70px;left:50%;transform:translateX(-50%);padding:6px 18px;border-radius:99px;background:var(--glass);border:1px solid var(--line);color:var(--dim);font-size:15px;opacity:0;transition:opacity .4s;pointer-events:none}body.offline #off{opacity:1}#off:enabled{pointer-events:auto;cursor:pointer;border-color:#f5d98b80;color:var(--text,#eef3ff)}body:not(.offline) #off{pointer-events:none}body.mini #off{top:12px}
+@media(max-width:760px){#off{top:calc(114px + env(safe-area-inset-top))}}body.mini #off{top:56px}
+#wait{display:none;align-self:flex-start;max-width:calc(100% - 32px);box-sizing:border-box;flex:none;gap:9px;margin:0 16px 12px;padding:14px 18px;border-radius:18px 18px 18px 5px;background:rgb(26 40 87/var(--ba))}body.think.chat:not(.folded) #wait{display:flex}
+@keyframes hop{0%,60%,100%{opacity:.35;transform:none}30%{opacity:1;transform:translateY(-6px)}}
+#top{position:absolute;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;transition:opacity .4s}
+body.quiet #top,body.quiet #show{opacity:0;pointer-events:none}
+#show{position:absolute;top:max(12px,env(safe-area-inset-top));right:12px;display:none;transition:opacity .4s}
+body.bare #top{display:none}body.bare #show{display:grid}
+body.bare:not(.capon) #cap,body.bare:not(.capon) #dots,body.priv #cap{display:none}body.priv #side{transition:none}
+body.quiet{cursor:none}
+#st{margin-right:auto;min-height:36px;max-width:100%;text-align:left;font-size:14px;padding:6px 14px;border-radius:99px;background:var(--glass);border:1px solid var(--line);color:var(--dim);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lamp{margin-right:12px}.lamp::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#7c88ad;margin-right:6px}.lamp.ok::before{background:#7fe0b2}.lamp.bad::before{background:none;box-shadow:inset 0 0 0 2px #ffb36b}
+#st.fold .lamp{font-size:0;margin-right:6px}#st.fold .lamp::before{margin-right:0}#st.fold:not(.note) #say{display:none}#say:empty{display:none}
+.ic{width:46px;height:46px;border-radius:50%;background:var(--glass);border:1px solid var(--line);padding:0;display:grid;place-items:center;flex:none}
+.ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ic[aria-pressed=true]{color:var(--moon);border-color:var(--moon)}
+#side{position:fixed;left:0;right:0;bottom:0;height:clamp(230px,var(--ch,50dvh),calc(100dvh - 70px));display:flex;flex-direction:column;background:rgb(10 19 48/var(--sa));transform:translateY(100%);visibility:hidden;transition:transform .35s,visibility .35s}
+body.chat #side{transform:none;visibility:visible}
+#shade{position:absolute;inset:0;background:#040713;opacity:var(--dark);pointer-events:none}#media{position:absolute;inset:0}
+#log{font-size:calc(16px*var(--fs));flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+/* 聊天視窗的上緣：拖它調高低，右邊的箭頭收起來 */
+#th{position:relative;display:flex;align-items:center;justify-content:space-between;flex:none;border-bottom:1px solid var(--line);cursor:ns-resize;touch-action:none;user-select:none}
+#grip{position:absolute;left:50%;top:0;bottom:0;width:120px;margin-left:-60px;border-radius:10px}#grip::before{content:"";position:absolute;left:36px;right:36px;top:9px;height:5px;border-radius:9px;background:#aebbe0a0}#th:hover #grip::before{background:var(--moon)}
+#fold{width:44px;height:44px;border:0;background:none;display:grid;place-items:center;margin-right:6px;flex:none}#fold svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .3s}
+body.folded #fold svg{transform:rotate(180deg)}body.folded #side{height:auto}body.folded #log,body.folded #new,body.folded #grip{display:none}body.folded #th{cursor:default;border:0}
+body.chat:not(.folded) #cap,body.chat:not(.folded) #dots{display:none}body.chat.folded #cap{bottom:150px}body.chat.folded #dots{bottom:160px}body.chat #rec{bottom:88px}
+#tp{display:flex;align-items:center;gap:8px;min-height:50px;max-width:calc(50% - 60px);padding:0 16px;border:0;background:none;z-index:1;text-align:left;font-weight:600}#tp span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#tp svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--moon);flex:none}
+#ts{width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:22px;border:1px solid var(--line);border-radius:20px;background:#0d1738;color:var(--text)}#ts::backdrop{background:#050918b3}
+#ts h2{margin:0 0 10px;font-size:20px}#ts h3{margin:20px 0 6px;font-size:15px;color:var(--dim);font-weight:400}#ts div{display:flex;gap:8px;margin-top:8px}#ts div>:first-child{flex:1;min-width:0}
+#ts button{min-height:46px;padding:0 16px;border-radius:14px;border:1px solid var(--line);background:none}#ts .go{display:flex;align-items:center;gap:8px;text-align:left}#ts .go span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ts .go small{color:var(--dim);flex:none}#ts .go[aria-current=true]{border-color:var(--moon);color:var(--moon)}
+#ts input{min-height:46px;padding:8px 14px;border:1px solid var(--line);border-radius:14px;background:#070d22;width:100%}#ts p{display:flex;gap:10px;align-items:center;margin:18px 0 0}#ts p span{margin-right:auto;color:#ffb36b;font-size:14px}
+#new{position:relative;height:0}#down{position:absolute;right:26px;bottom:12px;background:#1a2857;color:var(--moon);box-shadow:0 4px 14px #0008}
+.m{max-width:90%;padding:9px 14px;border-radius:18px 18px 18px 5px;background:rgb(26 40 87/var(--ba));white-space:pre-wrap;overflow-wrap:anywhere;align-self:flex-start}
+.m.user{align-self:flex-end;border-radius:18px 18px 5px 18px;background:rgb(54 80 153/var(--ba))}
+.m button{display:block;margin-top:6px;min-height:36px;padding:2px 14px;font-size:14px;color:var(--moon);background:none;border:1px solid var(--line);border-radius:99px}
+.m .read,.m .keepv:not([hidden]){display:inline-block;margin-right:6px}body.touch .m .keepv{display:none}.m a{color:var(--sky)}.m code{font-family:Consolas,monospace;font-size:.92em;background:#070d2299;border-radius:5px;padding:1px 5px}
+.m pre{margin:6px 0;padding:10px 12px;overflow:auto;background:#070d2299;border-radius:10px;white-space:pre;font:14px/1.5 Consolas,monospace}
+.m em{color:var(--dim)}
+.media{display:block;margin-top:8px;max-width:100%;border-radius:12px}video.media{max-height:360px;background:#000}audio.media{width:300px}
+.doc{display:flex;gap:10px;align-items:center;margin-top:8px;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:12px;text-decoration:none;overflow-wrap:anywhere}.doc small{color:var(--dim);white-space:nowrap;margin-left:auto}
+#vol{width:92px;accent-color:var(--moon)}
+#att{display:flex;gap:8px;padding:10px 12px 0;overflow-x:auto;scrollbar-width:thin;color:var(--dim);font-size:13px}#att[hidden]{display:none}
+#att>div{position:relative;flex:none;display:flex;align-items:center;gap:8px;height:64px;padding-right:30px;border:1px solid var(--line);border-radius:12px;overflow:hidden}#att img{height:64px;max-width:110px;object-fit:cover}
+#att span{max-width:150px;padding-left:12px;line-height:1.35}#att img+span{display:none}#att b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text);font-weight:400}
+#att button{position:absolute;right:0;top:0;width:30px;height:64px;padding:0;border:0;background:none;color:var(--text)}#att.busy{opacity:.55;pointer-events:none}
+#rep{display:flex;gap:10px;align-items:center;margin:10px 12px 0;padding-left:12px;border-left:3px solid var(--moon);color:var(--dim);font-size:14px}#rep[hidden]{display:none}#rep span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#rep button{width:44px;height:44px;border:0;background:none;font-size:18px;flex:none}
+.qt{display:block;font-style:normal;margin-bottom:6px;padding-left:10px;border-left:3px solid var(--moon);color:var(--dim);font-size:.88em}
+.m.hush{display:none}.m.hold>:not(span){display:none!important}.m.hold{cursor:pointer}.m{position:relative}.m .dots3{display:none}@media(hover:hover){body:not(.touch) .m .dots3{display:block;position:absolute;top:-8px;right:-8px;margin:0;width:32px;height:32px;min-height:0;padding:0;line-height:1;border-radius:50%;background:#16224a;color:var(--text);opacity:0}body:not(.touch) .m.user .dots3{right:auto;left:-8px}.m:hover .dots3,.m .dots3:focus-visible{opacity:1!important}}
+#side.drop{outline:2px dashed var(--moon);outline-offset:-8px}
+@media(max-width:560px){#top #vol{display:none}#top{gap:5px}.ic{width:42px;height:42px}}
+#more{align-self:center;min-height:44px;padding:0 18px;font-size:14px;color:var(--dim);background:none;border:1px solid var(--line);border-radius:99px;flex:none}#more:disabled{border-color:transparent;cursor:default}
+.card{display:block;margin-top:8px;border:1px solid var(--line);border-radius:14px;overflow:hidden;text-decoration:none;white-space:normal;width:320px;max-width:100%}.m a.card{color:var(--text)}.card:hover{border-color:var(--moon)}
+.card img{display:block;width:100%;aspect-ratio:8/5;object-fit:cover}.card b{display:block;padding:10px 14px 0}.card small{display:block;padding:0 14px 12px;color:var(--dim)}.card i{font-style:normal;color:var(--sky)}
+.m span:empty+.opts+.card{margin-top:0}
+#set{width:min(460px,calc(100vw - 24px));height:min(680px,calc(100dvh - 24px));max-height:none;box-sizing:border-box;overflow:hidden;padding:18px 0 14px;border:1px solid var(--line);border-radius:20px;background:#0d1738;color:var(--text)}#set[open]{display:flex;flex-direction:column}#set::backdrop{background:#050918b3}
+/* 分頁和下面的按鈕固定，中間自己捲。視窗很矮時分頁排成一行，可以左右滑 */
+#stabs{display:flex;flex-wrap:wrap;gap:6px;padding:0 20px 12px;border-bottom:1px solid var(--line)}#stabs button{flex:1 0 auto;min-width:56px;min-height:44px;padding:0 10px;border:1px solid transparent;border-radius:99px;background:none;color:var(--dim)}#stabs button:hover{color:var(--text)}#stabs button[aria-selected=true]{border-color:var(--moon);color:var(--moon)}
+#spages{flex:1;min-height:0;overflow:auto;padding:0 20px 16px}#spages section[hidden]{display:none}@media(max-width:400px){#stabs{display:grid;grid-template-columns:repeat(3,1fr);padding:0 14px 10px}#spages{padding:0 14px 14px}}
+#set h2{margin:0 20px 10px;font-size:20px}#set label{display:block;margin-top:16px}#set small{display:block;color:var(--dim);font-size:14px}
+#set select,#set textarea,#set :is(input[type=number],input[type=password],#sname,#sref){width:100%;min-height:46px;margin-top:6px;padding:8px 14px;font:inherit;color:inherit;background:#070d22;border:1px solid var(--line);border-radius:12px}#set textarea{min-height:92px;resize:vertical}
+#set input[type=range]{width:100%;height:36px;accent-color:var(--moon)}#set output{color:var(--moon)}
+#set #snk label.sw{margin-top:4px}#set label.sw{display:flex;gap:12px;align-items:center;min-height:46px}#set .sw input{width:24px;height:24px;flex:none;accent-color:var(--moon)}#set a{color:var(--moon);overflow-wrap:anywhere}
+.vk{padding:10px 0;border-bottom:1px solid var(--line)}.vk>div:first-child{display:flex;gap:10px;align-items:center}.vk>div:first-child span{flex:1;min-width:0}.vk button{min-height:44px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:none;flex:none}
+.vt{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}.vt video{width:112px;aspect-ratio:16/9;object-fit:cover;border-radius:10px;background:#070d22;cursor:pointer}.vt small{flex:1;min-width:70px;overflow-wrap:anywhere}#vlist.busy{opacity:.55;pointer-events:none}#vtell{min-height:22px;margin-top:6px;color:var(--moon)!important}
+#sbakt{overflow-wrap:anywhere}#sqrb svg{display:block;width:min(260px,100%);margin:12px 0 8px;border-radius:12px;background:#fff}#sxtest,#sxdel,#sbakn,#scopy,#sqr,#serr,#sntest,#sptest,#set #sptest,#vopen{min-height:44px;margin-top:8px;padding:0 18px;border-radius:99px;border:1px solid var(--line);background:none}
+#set p{display:flex;gap:10px;justify-content:flex-end;align-items:center;margin:0;padding:14px 20px 0;border-top:1px solid var(--line)}#set p span{margin-right:auto;color:#ffb36b;font-size:14px}
+#set p button{min-height:46px;padding:0 20px;border-radius:99px;border:1px solid var(--line);background:none}#set p button:last-child{background:var(--moon);border-color:var(--moon);color:#2a2005;font-weight:600}
+@media(max-height:480px){#set{padding:8px 0}#set h2{display:none}#stabs{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:0 10px 6px}#stabs button{flex:none;min-height:38px}#set p{padding:6px 14px 0}#set p button{min-height:38px}}
+.opts{display:flex;flex-direction:column;gap:8px;margin-top:10px}.opts:empty{display:none}
+.m .opts button{margin:0;min-height:44px;padding:8px 16px;font-size:1em;line-height:1.4;text-align:left;color:var(--text);border:1px dashed var(--sky);border-radius:14px;white-space:normal;overflow-wrap:anywhere}
+.m .opts button:hover:enabled{background:#ffffff14}.m .opts button:disabled{opacity:.5;cursor:default}
+.m .opts button.yes{opacity:1;border:1px solid var(--moon);color:var(--moon)}
+.pic{display:block;padding:0;border:0;background:none;border-radius:12px;overflow:hidden;max-width:100%}
+.pic img{display:block;max-width:100%;max-height:360px;min-width:80px;min-height:60px}
+.m span:not(:empty)+.opts+.pic,.pic+.pic{margin-top:8px}
+.m button.pic{border:0;border-radius:12px;padding:0}.m button.pic.bad{padding:10px 14px;border:1px solid var(--line)}
+#big{border:0;padding:0;background:none;max-width:100vw;max-height:100dvh;width:100vw;height:100dvh}
+#big[open]{display:grid;place-items:center}#big::backdrop{background:#050918e6}
+#big img{max-width:96vw;max-height:94dvh;object-fit:contain;border-radius:8px}
+form{display:flex;gap:8px;padding:12px;padding-bottom:max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+form{align-items:flex-end}
+form textarea{flex:1;min-width:0;height:46px;min-height:46px;max-height:180px;resize:none;overflow-y:hidden;font:inherit;font-size:calc(16px*var(--fs));line-height:1.35;color:inherit;padding:11px 18px;border-radius:23px;border:1px solid var(--line);background:#070d22}
+form button{min-height:46px;padding:0 20px;border:0;border-radius:99px;background:var(--moon);color:#2a2005;font-weight:600}
+form .mic,form #clip{background:none;color:var(--text);border:1px solid var(--line);padding:0}
+.mic[aria-pressed=true]{color:#fff;background:#c8414f;border-color:#c8414f}
+body.chat #mic2{display:none}
+#rec{position:absolute;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2;display:flex;gap:14px;align-items:center;padding:8px 8px 8px 20px;border-radius:99px;background:#0d1738;border:1px solid #c8414f;white-space:nowrap;font-variant-numeric:tabular-nums}
+#rec button{min-height:44px;padding:0 18px;border-radius:99px;border:1px solid var(--line);background:none}
+#lv{width:14px;height:14px;border-radius:50%;background:#ff6b78}
+#go{position:fixed;inset:0;z-index:9;border:0;width:100%;background:#050918d9;font-size:24px}
+#go b{display:block;color:var(--moon);font-size:46px;font-weight:600;letter-spacing:.12em}
+/* 小頭像：小窗再縮成一顆膠囊。點一下打開，按住可以拖 */
+.fc{display:block;position:relative;aspect-ratio:1;border-radius:50%;overflow:hidden;flex:none;background:#070d22;box-shadow:0 0 0 2px #7f9ae080}.fc>*{position:absolute;max-width:none;pointer-events:none}
+#fbox{display:flex;gap:18px;align-items:center;margin-top:8px}#fbox .fc{width:120px;cursor:grab;touch-action:none}#fbox>div{flex:1;min-width:0}#fbox button{min-height:44px;margin:0 6px 6px 0;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:none}
+/* 小窗四邊和四角：拖這裡改大小（Windows 自己的邊框在外面，看不到也很難點到） */
+.ed{display:none;position:fixed;z-index:4;touch-action:none}body.mini .ed{display:block}
+.ed.n,.ed.s{left:14px;right:14px;height:6px;cursor:ns-resize}.ed.e,.ed.w{top:14px;bottom:14px;width:7px;cursor:ew-resize}.ed.n,.ed.ne,.ed.nw{top:0}.ed.s,.ed.se,.ed.sw{bottom:0}.ed.e,.ed.ne,.ed.se{right:0}.ed.w,.ed.nw,.ed.sw{left:0}
+.ed.ne,.ed.nw,.ed.se,.ed.sw{width:14px;height:14px}.ed.ne,.ed.sw{cursor:nesw-resize}.ed.nw,.ed.se{cursor:nwse-resize}
+/* 懸浮小窗：小夥伴在後面，聊天疊在下半部。拖上面的細條或小夥伴可以移動 */
+#mb{position:fixed;z-index:3;top:0;left:0;right:0;display:none;gap:4px;align-items:center;padding:6px;transition:opacity .4s;background:linear-gradient(#050918cc,#05091800)}body.mini #mb{display:flex;transform:translateY(-105%);transition:transform .22s ease-out}body.mini.near #mb{transform:none}
+#mb i{width:10px;height:10px;border-radius:50%;background:#7c88ad;margin:0 auto 0 8px;flex:none}#mb i.ok{background:#7fe0b2}#mb i.bad{background:none;box-shadow:inset 0 0 0 2px #ffb36b}#mb .ic{width:38px;height:38px}#mb .ic svg{width:19px;height:19px}body:not(.talk) #mstop{display:none}
+/* 小窗太窄放不下時，相簿和私人模式改放在話題選單裡 */
+@media(max-width:399px){#mpriv,#malb{display:none}body.mini #ts .quick{display:grid!important;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 20px}}
+body.mini #top,body.mini #show{display:none}body.mini .v{object-fit:cover;object-position:50% 12%}
+body.mini #side{height:clamp(170px,var(--chm,58dvh),calc(100dvh - 52px))}body.mini.folded #side{height:auto}
+body.mini #grip{width:64px;margin-left:-32px}body.mini #grip::before{left:10px;right:10px}body.mini #tp{max-width:calc(50% - 32px)}body.folded #tp{max-width:calc(100% - 60px)}body.mini #tp{gap:5px;min-height:42px;padding:0 0 0 12px}body.mini #log{padding:10px 12px}body.mini form{padding:8px;gap:6px}body.mini form button{padding:0 14px}#mb .ic{width:36px;height:36px}@media(max-width:319px){#mb .ic{width:32px;height:32px}}body.mini form .ic{width:42px;height:42px;min-height:42px;padding:0}
+body.mini #cap{font-size:calc(17px*var(--fs));padding:10px 16px;bottom:14px;max-height:45%}body.mini.chat.folded #cap,body.mini.chat.folded #dots{bottom:116px}body.mini.chat #rec{bottom:72px}
+/* 手機和平板：話題清單變成左邊滑出來的選單，長按訊息有選單，看圖可以放大。電腦不變 */
+/* 相簿 */
+#al{width:min(980px,calc(100vw - 24px));height:min(860px,calc(100dvh - 24px));max-width:none;max-height:none;padding:0;border:1px solid var(--line);border-radius:20px;background:#0d1738;color:var(--text);overflow:hidden}#al[open]{display:flex;flex-direction:column}#al::backdrop,#pl::backdrop{background:#050918b3}
+#al header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:16px 16px 10px;padding-top:max(16px,env(safe-area-inset-top))}#al h2{margin:0;font-size:20px;flex:1}#al header button,#amore button{min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:none}
+#al nav{display:flex;gap:6px;width:100%}#al nav button{flex:1;padding:0 4px;white-space:nowrap}#al nav button[aria-pressed=true]{color:var(--moon);border-color:var(--moon)}#al nav small{color:var(--dim);margin-left:5px}
+#abox{flex:1;overflow:auto;padding:0 16px 16px;overscroll-behavior:contain}#abox h3{grid-column:1/-1;margin:12px 0 0;font-size:15px;font-weight:500;color:var(--dim)}#abox p{color:var(--dim);text-align:center;margin:60px 0}
+#abox.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,30%),1fr));gap:8px;align-content:start}
+.at{position:relative}.at>button:first-child{display:block;width:100%;aspect-ratio:1;padding:0;border:0;border-radius:12px;overflow:hidden;background:#070d22}.at img{display:block;width:100%;height:100%;object-fit:cover}.at span{display:grid;place-items:center;height:100%;padding:8px;font-size:13px;color:var(--dim);overflow-wrap:anywhere;overflow:hidden}
+.at.mv>button:first-child::after{content:"";position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:#050918b0 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M9 6.500v11l9-5.500z'/%3E%3C/svg%3E") center/30px no-repeat;pointer-events:none}
+.dot3{width:44px;height:44px;padding:0;border:0;background:none;color:#fff;font-size:20px;line-height:1;flex:none}.at .dot3{position:absolute;right:0;top:0;text-shadow:0 0 4px #000,0 0 8px #000}
+.ar{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.ar>span{flex:1;min-width:0;overflow-wrap:anywhere}.ar small{display:block;color:var(--dim);font-size:14px}.ar audio{width:100%;height:44px;order:9}
+#amore{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;padding-bottom:max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}#amore span{flex:1;min-width:120px;color:var(--dim);font-size:14px}
+body.touch #al{position:fixed;inset:0;margin:0;width:100vw;height:100dvh;border:0;border-radius:0}
+#pl{width:100vw;height:100dvh;max-width:none;max-height:none;padding:0;border:0;background:#050918;color:var(--text)}#pl[open]{display:flex;flex-direction:column}#pl video{flex:1;min-height:0;width:100%;max-height:none;margin:0;border-radius:0;object-fit:contain;background:none}#pl div{display:flex;gap:12px;justify-content:center;padding:12px;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+#pl div>*{min-height:48px;padding:0 22px;border-radius:99px;border:1px solid var(--line);background:none;color:var(--text);display:grid;place-items:center;text-decoration:none}
+#vtimes{padding:4px 0;border-bottom:1px solid var(--line)}#vtimes summary{min-height:44px;padding:10px 0;cursor:pointer}#vtimes .vk{padding-left:14px}#set input[type=time]{width:auto;min-height:44px;padding:0 10px;font:inherit;color:inherit;color-scheme:dark;background:#070d22;border:1px solid var(--line);border-radius:12px}
+.quick,.bar{display:none!important}
+body.touch :is(#log,#stage){touch-action:pan-y}body.touch .m:not(.sel){user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}body.touch .m.sel{outline:2px solid var(--moon)}
+body.touch #ts{--p:1;position:fixed;inset:0 auto 0 0;margin:0;width:min(360px,86vw);height:100dvh;max-height:none;padding-top:max(22px,env(safe-area-inset-top));border-width:0 1px 0 0;border-radius:0 22px 22px 0;touch-action:pan-y;transform:translateX(calc((var(--p) - 1)*100%));transition:transform .22s ease-out}
+body.touch #ts::backdrop{opacity:var(--p);transition:opacity .22s}body.touch #ts.drag,body.touch #ts.drag::backdrop{transition:none}
+body.touch #alb{display:none}body.touch #ts .quick{display:grid!important;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 20px}#ts .quick button{flex:none;padding:0 8px}#ts .quick button[aria-pressed=true]{color:var(--moon);border-color:var(--moon)}
+#mn{position:fixed;inset:auto 0 0;margin:0 auto;width:min(520px,100vw);max-width:none;padding:10px 14px max(14px,env(safe-area-inset-bottom));border:1px solid var(--line);border-width:1px 0 0;border-radius:22px 22px 0 0;background:#0d1738;color:var(--text)}#mn[open]{animation:up .2s ease-out}#mn::backdrop{background:#050918b3}@keyframes up{from{transform:translateY(100%)}}
+#mn p{margin:6px 10px 8px;color:var(--dim);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#mn button{display:block;width:100%;min-height:52px;padding:0 14px;border:0;border-radius:14px;background:none;text-align:left;font-size:17px}#mn button:active{background:#ffffff14}
+body.touch #big{touch-action:none;overflow:hidden;--p:1}body.touch #big::backdrop{opacity:var(--p)}#big img.ease{transition:transform .2s ease-out}
+body.touch #big .bar{position:absolute;left:0;right:0;bottom:0;display:flex!important;gap:12px;justify-content:center;padding:14px 14px max(18px,env(safe-area-inset-bottom));transition:opacity .2s}body.touch #big.clean .bar{opacity:0;pointer-events:none}
+.bar>*{min-height:48px;padding:0 22px;border-radius:99px;border:1px solid var(--line);background:var(--glass);color:var(--text);display:grid;place-items:center;text-decoration:none}
+@media(prefers-reduced-motion:reduce){body.touch #ts,#big img.ease{transition:none}#mn[open]{animation:none}img.v,#dots i,#wait i{animation:none}}
+</style></head><body class="chat">
+<canvas id="sky" aria-hidden="true"></canvas>
+<div id="stage"><div id="none">到設定裡幫小夥伴新增一段待機影片，就會出現在這裡</div>
+<div id="media"></div><div id="shade"></div><div id="cap" aria-live="polite"></div><div id="dots" aria-hidden="true"><i></i><i></i><i></i><span class="doing"></span></div><div id="toast" aria-hidden="true"></div><button id="off" type="button" disabled aria-live="polite">離線中</button>
+<div id="rec" hidden><span id="lv"></span><span id="sec">錄音中 0:00</span><button id="drop" type="button">取消</button></div>
+<div id="top"><button id="st" type="button"><span class="lamp">小夥伴</span><span class="lamp">翻譯</span><span class="lamp">聲音</span><span id="say" role="status"></span></button>
+<button class="ic mic" id="mic2" type="button" aria-label="用說的" title="用說的" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+<button class="ic" id="dress" aria-label="換圖" title="換圖" hidden><svg viewBox="0 0 24 24"><path d="M10 6a2 2 0 1 1 2.6 1.9c-.4.1-.6.5-.6.9V10M12 10 3.6 16.300A1 1 0 0 0 4.200 18h15.600a1 1 0 0 0 .6-1.700z"/></svg></button>
+<button class="ic" id="fit" aria-label="畫面填滿" title="畫面填滿" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 9H7v2M15 15h2v-2"/></svg></button>
+<button class="ic" id="stop" type="button" aria-label="停止這句" title="停止這句" hidden><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
+<input id="vol" type="range" min="0" max="1" step="0.05" aria-label="音量" title="音量">
+<button class="ic" id="mute" aria-label="靜音" title="靜音" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path id="wave" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path id="cross" d="M16 9.500l5 5M21 9.500l-5 5" style="display:none"/></svg></button>
+<button class="ic" id="priv" type="button" aria-label="私人模式" title="私人模式：藏起聊天和字幕，不出聲" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 12s3.500-6 9-6 9 6 9 6-3.500 6-9 6-9-6-9-6z"/><path d="M4 20 20 4"/></svg></button>
+<button class="ic" id="alb" type="button" aria-label="相簿" title="相簿"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="15" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v11M3 16l4.500-4 4 3.500 2.500-2 4 3.500"/></svg></button>
+<button class="ic" id="gear" type="button" aria-label="設定" title="設定"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></svg></button>
+<button class="ic" id="bare" type="button" aria-label="收起介面" title="收起介面"><svg viewBox="0 0 24 24"><path d="M6 14l6-6 6 6"/></svg></button>
+<button class="ic" id="small" type="button" aria-label="懸浮小窗" title="懸浮小窗" hidden><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="12" y="12" width="6.500" height="5" rx="1"/></svg></button>
+<button class="ic" id="full" aria-label="全螢幕" title="全螢幕"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+<button class="ic" id="talk" aria-label="聊天視窗" title="聊天視窗" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H11l-5 4v-4H4z"/></svg></button></div>
+<button class="ic" id="show" type="button" aria-label="展開介面" title="展開介面"><svg viewBox="0 0 24 24"><path d="M6 10l6 6 6-6"/></svg></button></div>
+<div id="mb"><i title="連線狀態"></i>
+<button class="ic" id="mtalk" type="button" aria-label="聊天視窗" title="聊天視窗"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H11l-5 4v-4H4z"/></svg></button>
+<button class="ic" id="mmute" type="button" aria-label="靜音" title="靜音"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5"/></svg></button>
+<button class="ic" id="mstop" type="button" aria-label="停止這句" title="停止這句"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
+<button class="ic" id="mpriv" type="button" aria-label="私人模式" title="私人模式：藏起聊天和字幕，不出聲"><svg viewBox="0 0 24 24"><path d="M3 12s3.500-6 9-6 9 6 9 6-3.500 6-9 6-9-6-9-6z"/><path d="M4 20 20 4"/></svg></button>
+<button class="ic" id="malb" type="button" aria-label="相簿" title="相簿"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="15" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v11M3 16l4.500-4 4 3.500 2.500-2 4 3.500"/></svg></button>
+<button class="ic" id="mgear" type="button" aria-label="設定" title="設定"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></svg></button>
+<button class="ic" id="mpill" type="button" aria-label="縮小，只留小頭像" title="縮小，只留小頭像"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
+<button class="ic" id="mbig" type="button" aria-label="變回大視窗" title="變回大視窗"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button>
+<button class="ic" id="mhide" type="button" aria-label="收到右下角" title="收到右下角"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<div id="side"><div id="th"><div id="grip" role="separator" aria-orientation="horizontal" aria-label="聊天視窗高低，用上下鍵調整" tabindex="0" title="上下拖可以調整高低"></div><button id="tp" type="button" title="切換話題"><span>主聊天</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><i class="dot" hidden></i></button><button id="fold" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div><div id="log"></div><div id="wait" role="status" aria-label="小夥伴正在想"><i></i><i></i><i></i><span class="doing"></span></div><div id="new"><button class="ic" id="down" type="button" aria-label="到最新訊息" title="到最新訊息" hidden><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button></div><div id="rep" hidden><span></span><button type="button" aria-label="不回覆這一則">✕</button></div><div id="att" hidden></div><form id="f"><button class="ic mic" id="mic" type="button" aria-label="用說的" title="用說的" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="ic" id="clip" type="button" aria-label="傳圖片或檔案" title="傳圖片或檔案，也可以拖進來或按 Ctrl+V 貼上"><svg viewBox="0 0 24 24"><path d="M20 11.500l-8 8a5 5 0 0 1-7-7l8.500-8.500a3.400 3.400 0 0 1 4.800 4.800l-8.500 8.500a1.700 1.700 0 0 1-2.400-2.400l7.600-7.600"/></svg></button><input id="pick" type="file" multiple hidden><textarea id="t" rows="1" placeholder="跟小夥伴說話" aria-label="訊息"></textarea><button>送出</button></form></div>
+<dialog id="set" aria-labelledby="seth"><h2 id="seth">設定</h2>
+<div id="stabs" role="tablist" aria-label="設定的分頁"><button type="button" role="tab" id="tab-voice" aria-controls="pg-voice">聲音</button><button type="button" role="tab" id="tab-trans" aria-controls="pg-trans">翻譯</button><button type="button" role="tab" id="tab-look" aria-controls="pg-look">外觀</button><button type="button" role="tab" id="tab-video" aria-controls="pg-video">影片</button><button type="button" role="tab" id="tab-note" aria-controls="pg-note">通知</button><button type="button" role="tab" id="tab-sys" aria-controls="pg-sys">系統</button></div>
+<div id="spages">
+<section id="pg-voice" role="tabpanel" aria-labelledby="tab-voice" hidden>
+<label>由哪一台出聲<select id="sdev"></select><small>指定的那台沒開著網頁時，會改由每一台出聲</small></label>
+<label>這一台的音量<input id="svol" type="range" min="0" max="1" step="0.05"></label>
+<label>語速 <output id="sspo"></output><input id="ssp" type="range" min="0.6" max="1.6" step="0.05"></label>
+<label>超過幾個字就不自動念<input id="smax" type="number" min="0" max="2000" inputmode="numeric"><small>只管沒有「」的訊息；有「」的一定會念台詞</small></label>
+<label class="sw"><input id="svp" type="checkbox"><span>文字跟著她的聲音出來<small>關掉的話，文字一到就全部顯示。等太久、靜音或不念的訊息都會直接顯示</small></span></label>
+<label>聲音模型（GPT）<select id="sgpt"></select></label>
+<label>聲音模型（SoVITS）<select id="ssvt"></select></label>
+<label>參考台詞（日文）<input id="sref" maxlength="500" autocomplete="off"><small id="sreft"></small></label>
+<label class="sw" id="ssovl"><input id="ssov" type="checkbox"><span>小夥伴啟動時順便打開 GPT-SoVITS<small>會占用顯示卡記憶體。下次啟動小夥伴時生效</small></span></label>
+</section>
+<section id="pg-trans" role="tabpanel" aria-labelledby="tab-trans" hidden>
+<label>用誰翻譯成日文<select id="strl"><option value="lm">LM Studio（這台電腦）</option><option value="xai">xAI（雲端，照用量收費）</option></select><small>選 xAI 時，xAI 沒回應會自動改用 LM Studio，過幾分鐘再試 xAI</small></label>
+<div id="sxai" hidden><label>xAI 金鑰<input id="sxk" type="password" autocomplete="off" spellcheck="false"><small id="sxkt"></small></label><label>xAI 模型<select id="sxm"></select><small id="sxmt"></small></label><button id="sxtest" type="button">試翻一句</button> <button id="sxdel" type="button">移除金鑰</button></div>
+<label>翻譯成日文時的提醒<textarea id="snote" maxlength="2000" placeholder="例如：「小明」念作シャオミン"></textarea></label>
+</section>
+<section id="pg-look" role="tabpanel" aria-labelledby="tab-look" hidden>
+<label>角色的名字<input id="sname" maxlength="20" autocomplete="off" placeholder="小夥伴"><small>重新啟動後生效</small></label>
+<label>字體大小 <output id="ofs"></output><input id="lfs" type="range" min="80" max="160" step="5"></label>
+<label id="spilll" hidden>小藥丸大小 <output id="opill"></output><input id="lpill" type="range" min="60" max="250" step="10"><small>在小藥丸上滾滾輪也可以調</small></label>
+<label>背景變暗 <output id="odark"></output><input id="ldark" type="range" min="0" max="85" step="5"></label>
+<label>聊天視窗透明度 <output id="oclear"></output><input id="lclear" type="range" min="0" max="90" step="5"><small>外觀只管這一台，拉了馬上生效</small></label>
+<label class="sw"><input id="scap" type="checkbox"><span>收起介面時還是顯示字幕<small>只管這一台，勾了馬上生效</small></span></label>
+<div id="sface" hidden><label>小頭像的圖片或影片</label><div id="fbox"><span class="fc" title="拖一拖選要露出的地方"></span><div><button id="fpick" type="button">換一張</button><button id="fback" type="button">用原本的</button><input id="ffile" type="file" accept="image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm" hidden><label style="margin-top:4px">放大<input id="fzoom" type="range" min="1" max="8" step="0.05"></label><small id="ftell"></small></div></div></div>
+</section>
+<section id="pg-video" role="tabpanel" aria-labelledby="tab-video" hidden>
+<label>閒置多久就閉眼休息<select id="snap"><option value="0">不要</option><option value="3">3 分鐘</option><option value="5">5 分鐘</option><option value="10">10 分鐘</option><option value="30">30 分鐘</option><option value="60">1 小時</option></select><small>沒有人碰、也沒有新訊息時，播「離線」那支影片。點一下或有訊息就醒來。只管這一台</small></label>
+<div id="svid"><label>小夥伴的影片<small>MP4 或 WebM，一段最多 200 MB。同一種放好幾段會隨機輪流，點一下縮圖可以試播</small></label><div id="vlist"></div><small id="vtell" role="status"></small><button id="vopen" type="button" hidden>打開影片資料夾</button><input id="vfile" type="file" accept="video/mp4,video/webm" hidden></div>
+</section>
+<section id="pg-note" role="tabpanel" aria-labelledby="tab-note" hidden>
+<label id="snone" hidden><small>用電腦的 EXE 打開，或是有裝手機 App，這裡才有通知可以設定</small></label>
+<label id="spushl">手機通知<select id="spush"><option value="plain">只說有新訊息</option><option value="full">顯示內容</option><option value="off">不要通知</option></select><small id="spusht"></small></label><button id="sptest" type="button">試傳到手機</button>
+<label id="snotl">Windows 通知<select id="snot"><option value="plain">只說有新訊息</option><option value="full">顯示內容</option><option value="off">不要通知</option></select><small>視窗沒在最前面時才會跳。有任何一台開著私人模式時，不會顯示內容</small></label>
+<div id="snk"><label class="sw"><input type="checkbox" value="main"><span>主聊天有新訊息</span></label>
+<label class="sw"><input type="checkbox" value="topics"><span>分話題有新訊息<small>沒有打開那個話題時，小夥伴在最前面也會跳</small></span></label>
+<label class="sw"><input type="checkbox" value="files"><span>傳來圖片或檔案</span></label>
+<label class="sw"><input type="checkbox" value="trouble"><span>出問題時<small>超過三分鐘連不上小夥伴，或沒有念出來</small></span></label>
+<label class="sw"><input id="snf" type="checkbox"><span>小夥伴在最前面時也要跳<small>只管 Windows 通知</small></span></label>
+<button id="sntest" type="button">試跳一個通知</button></div>
+</section>
+<section id="pg-sys" role="tabpanel" aria-labelledby="tab-sys" hidden>
+<label class="sw"><input id="sauto" type="checkbox" disabled><span>開機時自動啟動<small id="sautot">讀取中</small></span></label>
+<label class="sw"><input id="shttps" type="checkbox" disabled><span>平板可以用麥克風的網址<small id="shttpst">讀取中</small></span></label>
+<small><a id="slink" target="_blank" rel="noreferrer" hidden>用這個網址打開</a></small>
+<div id="slinks" hidden><button id="scopy" type="button">複製平板網址</button> <button id="sqr" type="button" aria-expanded="false" aria-controls="sqrb">顯示 QR Code</button><div id="sqrb" hidden></div></div>
+<label id="sbakl">每天自動備份<select id="sbak"></select><small id="sbakt" role="status">讀取中</small></label><button id="sbakn" type="button">現在備份</button>
+<label id="serrl">錯誤紀錄<small id="serrt">讀取中</small></label><button id="serr" type="button" hidden>打開資料夾</button>
+</section>
+</div>
+<p><span role="status"></span><button type="button">關閉</button><button type="button">存起來</button></p></dialog>
+<dialog id="ts" aria-labelledby="tsh"><div class="quick"><button id="qalb" type="button">相簿</button><button id="qset" type="button">設定</button><button id="qmute" type="button">靜音</button><button id="qpriv" type="button">私人模式</button><button id="qload" type="button">重新整理</button><button id="qurl" type="button" hidden>換網址</button></div><h2 id="tsh">話題</h2><section></section>
+<h3>開新話題</h3><div><input id="tn" maxlength="40" placeholder="話題名稱" aria-label="新話題的名稱"><button id="tnb" type="button">開始</button></div>
+<h3>加入 Muse 裡原有的話題：在瀏覽器打開 muse.ai 的那個話題，把網址貼過來</h3><div><input id="tl" placeholder="貼上網址" aria-label="話題的網址" autocomplete="off"></div><div><input id="tm" maxlength="40" placeholder="在這裡叫什麼名字" aria-label="加入的話題名稱"><button id="tlb" type="button">加入</button></div>
+<p><span role="status"></span><button type="button">關閉</button></p></dialog>
+<dialog id="al" aria-labelledby="alh"><header><h2 id="alh">相簿</h2><button id="ashut" type="button">關閉</button><nav></nav></header><div id="abox"></div><div id="amore"><span role="status"></span><button id="aput" type="button">放檔案進來</button><button id="aold" type="button">找以前的</button><button id="aopen" type="button" hidden>打開資料夾</button><input id="afile" type="file" multiple hidden></div></dialog>
+<dialog id="pl" aria-label="播放影片"><video class="media" controls playsinline></video><div><a download>存影片</a><button type="button">關閉</button></div></dialog>
+<dialog id="big" aria-label="放大的圖片"><img alt="放大的圖片" draggable="false"><div class="bar"><a download>存圖片</a><button type="button">關閉</button></div></dialog>
+<dialog id="mn" aria-label="這則訊息"><p></p><section></section></dialog>
+<button id="go"><span><b>小夥伴</b>點一下開始</span></button>
+<script>
+const $=i=>document.getElementById(i),B=document.body.classList,K=new URLSearchParams(location.search).get("k")||"",U=(p,q="")=>p+"?k="+encodeURIComponent(K)+(topic?"&t="+topic:"")+q;
+const keep=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch{return null}};
+let topic=keep("topic")||"";      // 正在看的話題，主聊天是空白
+const APP=new URLSearchParams(location.search).has("app");      // 在 MuseAlive.exe 的視窗裡
+const PHONE=window.ReactNativeWebView,TOUCH=!APP&&(!!PHONE||matchMedia("(pointer:coarse)").matches);B.toggle("touch",TOUCH);      // PHONE：在手機版 App 裡
+/* 小頭像是另一個視窗（pill.html），用這條線告訴它現在的樣子 */
+const PB=APP?new BroadcastChannel("pill"):null;let dot=false;function tellPill(){PB?.postMessage({show:pill,open:small&&!pill,talk:B.contains("talk"),dot})}
+const post=(p,b)=>fetch(U(p),{method:"POST",body:JSON.stringify(b)}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||"失敗");return d});
+/* 網頁自己出錯時記進電腦的錯誤紀錄，只記程式的錯誤訊息和位置 */
+let oops=0;const trouble=(m,at)=>{if(oops++<5)post("/oops",{m:String(m).slice(0,300),at:String(at||"").slice(0,60)}).catch(()=>{})};
+addEventListener("error",e=>{if(e.message&&!/ResizeObserver/.test(e.message))trouble(e.message,e.lineno+":"+e.colno)});addEventListener("unhandledrejection",e=>trouble(e.reason?.message||e.reason,""));
+
+/* 星空 */
+const sky=$("sky"),cx=sky.getContext("2d"),calm=matchMedia("(prefers-reduced-motion:reduce)").matches;let stars=[];
+function size(){const d=Math.min(devicePixelRatio||1,2);sky.width=innerWidth*d;sky.height=innerHeight*d;stars=Array.from({length:Math.min(170,innerWidth*innerHeight/7000|0)},()=>({x:Math.random()*sky.width,y:Math.random()*sky.height*.9,r:(Math.random()*1.3+.4)*d,p:Math.random()*6.3,s:Math.random()*.0011+.0003,g:Math.random()<.12}));paint(0)}
+function paint(t){cx.clearRect(0,0,sky.width,sky.height);for(const s of stars){cx.globalAlpha=.35+.55*Math.abs(Math.sin(s.p+t*s.s));cx.fillStyle=s.g?"#f5d98b":"#fff";cx.beginPath();cx.arc(s.x,s.y,s.r,0,7);cx.fill()}}
+let lt=0;function tick(t){if(t-lt>66&&!document.hidden){lt=t;paint(t)}requestAnimationFrame(tick)}
+addEventListener("resize",size);size();if(!calm)requestAnimationFrame(tick);
+
+/* 她的狀態：idle 待機、think 思考、research 查資料、work 做事、talk 說話、offline 離線。
+   talk 是這裡在出聲，其他照 Muse 傳來的（doing）；還沒收到之前，送出訊息就先當作在想 */
+const clips={idle:[],morning:[],day:[],evening:[],night:[],think:[],research:[],work:[],talk:[],offline:[]},BUSY=new Set(["think","research","work","reply"]);let state="",pics=[],pi=0,cur=null,coming=null,thinkTimer,doing="",doingText="",off=false,offTimer;
+const HER=.522; /* 橫的影片裡，她站在從左邊算起 52.2% 的地方 */
+/* 缺哪一種影片就用思考的，再沒有就用待機的 */
+/* 待機有分時段：看這台裝置現在幾點。那個時段沒有放影片，就用一般待機的 */
+let times={morning:"05:00",day:"11:00",evening:"17:00",night:"20:00"};
+const partNow=()=>{const d=new Date,t=String(d.getHours()).padStart(2,0)+":"+String(d.getMinutes()).padStart(2,0),l=Object.entries(times).sort((a,b)=>a[1]<b[1]?-1:1);return(l.filter(x=>x[1]<=t).pop()||l.at(-1))[0]};let part=partNow();
+const pool=()=>[state==="idle"?part:state==="nap"?"offline":state,BUSY.has(state)?"think":part,part,"idle"].map(k=>clips[k]).find(c=>c?.length)||[];
+const rest=()=>off||doing==="offline"?"offline":doing||(nap?"nap":"idle");
+/* 閒置：這一台太久沒有人碰、也沒有新訊息，就換成離線那支閉眼的影片（不顯示「離線中」）。一有動靜就醒來。只管這一台 */
+let nap=false,lastAct=Date.now(),napMin=+(keep("nap")??10);
+function awake(){lastAct=Date.now();if(nap){nap=false;if(state==="nap")set("idle")}}
+setInterval(()=>{if(state==="idle"&&napMin&&Date.now()-lastAct>=napMin*60000){nap=true;set("idle")}},3000);
+for(const e of["pointerdown","keydown","wheel"])addEventListener(e,awake,{capture:true,passive:true});
+/* busy（在忙）先當作在想，15 秒還沒好才算在工作；reply（在打字回覆）用思考的影片，真的念出聲音才用說話的。開始回覆後又跳回在忙，不到 2 秒的不理它 */
+let raw="",longT,backT;
+function doingUI(d){clearTimeout(backT);if(d.state==="busy"&&raw==="reply"){backT=setTimeout(()=>{raw="";doingUI(d)},2000);return}
+const same=d.state===raw;raw=d.state;if(raw!=="busy"){clearTimeout(longT);return doNow(raw,d.text)}
+if(!same){clearTimeout(longT);longT=setTimeout(()=>{if(raw==="busy")doNow("work",d.text||"在忙")},Math.max(0,15-(d.for||0))*1000)}
+const long=same&&doing==="work";doNow(long?"work":"think",d.text||(long?"在忙":"在想"))}
+function doNow(s,text){const was=doing;doing=s;doingText=text;if(state==="talk")return;if(doing)set(doing);else if(was)set("idle")}
+function swap(n){const o=cur;cur=n;$("none").hidden=true;$("media").append(n);n.offsetWidth;n.classList.add("on");if(o){setTimeout(()=>o.classList.remove("on"),120);setTimeout(()=>{if(o.pause)o.pause();o.remove()},700)}}
+/* 待機有好幾支時，一支一直播到離開待機，下次回來換另一支（只待了不到 10 秒的不算）；其他的播完一輪就換 */
+const stay=set=>set.length===1||state==="idle";let lastIdle="",idleAt=0,idleFor=1e9;
+function clip(){const set=pool();if(!set.length){if(pics.length&&cur?.pause)pic();return}let pick=set[Math.random()*set.length|0];if(set.length>1&&(state==="idle"?lastIdle:coming?.src)===pick)pick=set[(set.indexOf(pick)+1)%set.length];
+if(state==="idle"){if(idleFor<1e4&&set.includes(lastIdle))pick=lastIdle;lastIdle=pick;idleAt||=Date.now()}else if(idleAt){idleFor=Date.now()-idleAt;idleAt=0}
+if(set.length===1){if(cur?.src===pick){coming=cur;return}if(coming?.src===pick)return}
+const v=coming=document.createElement("video");v.className="v";v.muted=v.playsInline=true;v.loop=stay(set);v.src=pick;v.onended=()=>{if(cur===v)clip()};v.onplaying=()=>{v.onplaying=null;const r=v.videoWidth/v.videoHeight;v.style.setProperty("--r",r);v.style.setProperty("--f",Math.abs(r-16/9)<.02?HER:.5);if(coming===v)swap(v)};v.play().catch(()=>{})}
+function set(s){if(s==="idle"||s==="think")s=s==="think"&&["idle","nap"].includes(rest())?"think":rest();
+clearTimeout(thinkTimer);if(BUSY.has(s))thinkTimer=setTimeout(()=>{doing=raw="";set("idle")},doing?600000:120000);const busy=BUSY.has(s);for(const x of document.querySelectorAll(".doing"))x.textContent=busy&&doing?doingText:"";if(s===state)return;if(s!=="nap"){nap=false;lastAct=Date.now()}
+const e=(busy||BUSY.has(state))&&atEnd(),p=pool();state=s;B.toggle("think",busy);B.toggle("offline",s==="offline");if(e)$("log").scrollTop=1e9;B.toggle("talk",s==="talk");tellPill();$("stop").hidden=s!=="talk";if(pool()!==p)clip()}
+/* 她回了一句：Muse 沒說還在忙，就回到待機。還在忙就等電腦那邊說忙完了，每一台才會一樣 */
+function answered(){if(BUSY.has(state)&&!doing)set("idle")}
+/* 連不上超過 15 秒才算離線，短暫重連不變 */
+function online(ok){if(ok){clearTimeout(offTimer);offTimer=0;if(off){off=false;if(state==="offline")set("idle")}}else if(!off&&!offTimer)offTimer=setTimeout(()=>{offTimer=0;off=true;if(state!=="talk")set("idle")},15000)}
+function pic(){if(!pics.length)return;const i=new Image;i.className="v";i.alt="小夥伴";i.src=U("/image","&n="+encodeURIComponent(pics[pi%pics.length]));i.onload=()=>swap(i);keep("pic",pics[pi%pics.length])}
+const refit=()=>{const set=pool();if(cur&&set.includes(cur.src)){coming=cur;cur.loop=stay(set)}else if(set.length&&!set.includes(coming?.src))clip();else if(!set.length&&cur?.pause)loadClips()};
+const clock=()=>{const p=partNow();if(p!==part){part=p;refit()}};setInterval(clock,15000);
+/* 讀 videos 資料夾。換過影片時再讀一次，沒變的不用重新下載 */
+const vids=new Map;let vq=Promise.resolve();const loadClips=()=>vq=vq.then(readClips).catch(()=>{});
+/* 影片存一份在這台裝置（要 https 才有），下次打開不用再下載。換掉的會刪掉 */
+const shelf="caches"in window?caches.open("videos").catch(()=>null):Promise.resolve(null),slot=f=>new URL("/kept/"+encodeURIComponent(f.n)+"?v="+f.v,location.origin).href;
+async function clipFile(f){const box=await shelf,had=await box?.match(slot(f)).catch(()=>null);if(had)return had;const r=await fetch(U("/video","&n="+encodeURIComponent(f.n)));if(r.ok&&box)box.put(slot(f),r.clone()).catch(()=>{});return r}
+async function tidy(list){const box=await shelf;if(!box)return;const ok=new Set(list.map(slot));for(const k of await box.keys())if(!ok.has(k.url))await box.delete(k)}
+async function readClips(){const[list,at]=await Promise.all(["/videos","/times"].map(p=>fetch(U(p)).then(r=>r.json())));times=at;part=partNow();const kinds=Object.keys(clips),kindOf=n=>kinds.find(k=>n.toLowerCase().startsWith(k)),order=f=>{const k=kindOf(f.n);return k===part?-1:kinds.indexOf(k)};      // 現在要用的先載
+const fill=()=>{for(const k of kinds){const now=[...vids.values()].filter(x=>x.k===k).sort((a,b)=>a.n.localeCompare(b.n)).map(x=>x.url);if(now.join()!==clips[k].join())clips[k]=now}
+if(pool().length)refit()};
+for(const[n,x]of vids)if(!list.some(f=>f.n===n&&f.v===x.v)){x.gone=true}
+for(const f of list.sort((a,b)=>order(a)-order(b))){const k=kindOf(f.n),had=vids.get(f.n);if(!k||had&&!had.gone)continue;
+try{const r=await clipFile(f);if(!r.ok)continue;vids.set(f.n,{...f,k,url:URL.createObjectURL(await r.blob())});fill();if(had)setTimeout(()=>URL.revokeObjectURL(had.url),4000)}catch{}}
+for(const[n,x]of vids)if(x.gone){vids.delete(n);setTimeout(()=>URL.revokeObjectURL(x.url),4000)}
+fill();if(!pool().length){pics=await fetch(U("/images")).then(r=>r.json()).catch(()=>[]);pi=Math.max(0,pics.indexOf(keep("pic")));if(pics.length)pic();else if(cur?.pause){cur.remove();cur=coming=null;$("none").hidden=false}}
+tidy(list).catch(()=>{});$("dress").hidden=pics.length<2||!!pool().length;videoUI()}
+state="idle";loadClips();
+
+/* 聲音與字幕 */
+const setv=(m,v)=>{m.vv=v;m.volume=v};const player=new Audio(),line=[],els={};let playing=false,muted=keep("mute")==="1",priv=keep("priv")==="1",bare=keep("bare")==="1",rec=null,capTimer;
+const words=t=>{const q=[...t.matchAll(/「([^「」]+)」/g)].map(m=>m[1]);return(q.length?q.join("\n"):t).replace(/\*\*|`/g,"")};
+function cap(t,hold){if(priv)return;clearTimeout(capTimer);$("cap").textContent=words(t);$("cap").scrollTop=0;$("cap").classList.add("on");if(!hold)capTimer=setTimeout(()=>$("cap").classList.remove("on"),Math.min(30000,6000+t.length*120))}
+/* 一則會分成好幾句送來（part），念到哪一句，文字就打到哪一句。e.p 是還沒全部顯示的那一則 */
+let saying=null,gapT;const skip=new Set;
+function next(){if(rec||playing||!line.length)return;clearTimeout(gapT);const a=saying=line.shift(),m=els[a.id];playing=true;
+const speak=()=>{if(saying!==a)return;set("talk");if(a.part>=0){m?.p?.start(a);cap(a.text,true)}else if(m)cap(m.text,true);player.src=U("/audio","&id="+a.audio);player.play().catch(()=>saying===a&&end())};
+if(a.part>=0&&m?.p)m.p.type(a.at[0],speak);else speak()}      // 前面的場景打完才開口
+function end(){if(!playing)return;playing=false;const a=saying,m=a&&els[a.id];saying=null;m?.p?.stop();if(line.length)return next();
+if(a?.part>=0&&m&&!m.done&&!skip.has(a.id)){clearTimeout(gapT);gapT=setTimeout(rest1,1500);return}      // 下一句還在合成，先別收起說話的樣子
+if(m?.done)m.p?.finish();rest1()}
+function rest1(){if(playing)return;set("idle");clearTimeout(capTimer);capTimer=setTimeout(()=>$("cap").classList.remove("on"),4000)}
+/* 不念了：排隊的都丟掉，還沒打完的字直接全部顯示 */
+function quiet(){for(const a of[saying,...line])if(a?.part>=0)skip.add(a.id);line.length=0;player.pause();end();clearTimeout(gapT);if(state==="talk")rest1();for(const k in els)release(els[k])}
+function release(e){const p=e?.p;if(!p)return;e.p=null;p.off();e.d.classList.remove("hold","hush");const L=$("log"),near=atEnd();rich(e.s,e.text);if(near)L.scrollTop=1e9;if(!playing&&!line.length)answered()}
+/* 只留前 n 個看得到的字 */
+function cutTo(box,n){const w=document.createTreeWalker(box,4);let x;while(x=w.nextNode()){if(x.data.length>=n){const g=document.createRange();g.setStart(x,n);g.setEnd(box,box.childNodes.length);g.deleteContents();return}n-=x.data.length}}
+const seenLen=t=>{const s=el("span");if((t.split("**").length-1)%2)t+="**";rich(s,t);return s.textContent.length};
+const WAIT=8000,LONG=25000,making=()=>/^(翻譯中|合成中)/.test(last.voice||"");
+function paced(e){let n=0,to=0,from=0,next=0,spoke=false,then=null,tick,late;const p={
+draw(){const s=el("span"),L=$("log"),near=atEnd();rich(s,e.text);cutTo(s,Math.floor(n));e.s.replaceChildren(...s.childNodes);if(near)L.scrollTop=1e9},
+/* 等太久就不等了。別則正在念的時候繼續等；電腦還在翻譯或合成時，最多等 25 秒 */
+wait(){clearTimeout(late);const t0=performance.now(),look=()=>{if(playing||line.length)return p.wait();const w=performance.now()-t0;if(w<WAIT-50||making()&&w<LONG)late=setTimeout(look,w<WAIT-50?WAIT-w:300);else release(e)};late=setTimeout(look,WAIT)},
+/* 場景：一秒大約 28 個字，再長也在 3 秒內打完 */
+type(raw,f){clearInterval(tick);then=f||null;to=Math.max(n,seenLen(e.text.slice(0,raw)));const go=()=>{const f=then;then=null;clearInterval(tick);f?.()};if(document.hidden&&n<to){n=to;e.d.classList.remove("hush");p.draw()}if(n>=to)return go();       // 看不到畫面時瀏覽器會放慢，直接跳過
+e.d.classList.remove("hush");const n0=n,t0=performance.now(),v=Math.max(28,(to-n)/3);tick=setInterval(()=>{n=Math.min(to,n0+(performance.now()-t0)/1000*v);p.draw();if(n>=to)go()},50)},
+start(a){clearTimeout(late);clearInterval(tick);spoke=true;e.d.classList.remove("hush");from=n;next=a.at[2];to=Math.max(n,seenLen(e.text.slice(0,a.at[1])));tick=setInterval(()=>{const d=player.duration;if(saying===a&&d>0){n=from+(to-from)*Math.min(1,player.currentTime/d*1.05);p.draw()}},70);p.draw()},
+stop(){if(!spoke)return;n=to;p.draw();p.type(next);p.wait()},
+/* 念完了：最後面的場景打完就結束。一句都沒念的話直接全部顯示 */
+finish(){spoke?p.type(e.text.length,()=>release(e)):release(e)},
+off(){clearInterval(tick);clearTimeout(late);const f=then;then=null;f?.()}};return p}
+player.onended=player.onerror=end;
+
+/* 聊天室的圖片：點一下放大，再點一下關閉 */
+function photo(id){const b=document.createElement("button"),i=new Image;b.type="button";b.className="pic";b.title="放大";i.alt="聊天室的圖片";i.loading="lazy";b.append(i);
+const L=$("log"),load=again=>{b.classList.remove("bad");b.replaceChildren(i);i.src=U("/chatimage","&id="+id+(again?"&r="+Date.now():""))};
+i.onload=()=>{if(L.scrollHeight-L.scrollTop-L.clientHeight<i.offsetHeight+200)L.scrollTop=1e9};i.onerror=()=>{b.classList.add("bad");b.textContent="圖片沒有載入，點一下重試"};
+b.onclick=()=>{if(b.classList.contains("bad"))return load(true);view(i.src,U("/chatimage","&id="+id+"&dl=1"))};load();return b}
+/* 放大看圖。電腦點一下關閉；手指可以兩指放大、點兩下放大、上下滑關閉，點一下藏起按鈕 */
+const BG=$("big"),BI=BG.firstChild,[BS,BX]=BG.querySelectorAll(".bar>*"),pts=new Map;let zm=1,ox=0,oy=0,grab=null,tapT=0;
+const place=ease=>{BI.classList.toggle("ease",!!ease);BI.style.transform=`translate(${ox}px,${oy}px) scale(${zm})`;BG.style.setProperty("--p",zm>1?1:Math.max(.25,1-Math.abs(oy)/420))};
+const inside=()=>{const w=Math.max(0,(BI.offsetWidth*zm-innerWidth)/2),h=Math.max(0,(BI.offsetHeight*zm-innerHeight)/2);ox=Math.min(w,Math.max(-w,ox));oy=Math.min(h,Math.max(-h,oy))};
+const zoomAt=(z,x,y)=>{const cx=x-innerWidth/2,cy=y-innerHeight/2,n=Math.min(4,Math.max(1,z));ox=cx-(cx-ox)*n/zm;oy=cy-(cy-oy)*n/zm;zm=n};
+/* 手指操作時，不要一打開就框住第一個按鈕 */
+const pop=d=>{d.showModal();if(TOUCH)document.activeElement?.blur()};
+function view(src,save){BI.src=src;BS.href=save;pts.clear();grab=null;clearTimeout(tapT);tapT=0;zm=1;ox=oy=0;BG.classList.remove("clean");place();pop(BG)}
+const hold1=e=>{const[p]=pts.values();grab={x:p.x,y:p.y,ox,oy,t:e.timeStamp,moved:false}},hold2=()=>{const[a,b]=pts.values();grab={two:true,d:Math.hypot(a.x-b.x,a.y-b.y)||1,x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:zm}};
+BG.onclick=e=>{if(!TOUCH||e.pointerType==="mouse"&&!e.target.closest(".bar"))BG.close()};BX.onclick=()=>BG.close();BS.onclick=()=>say("開始存圖片，在下載項目裡");
+BG.onpointerdown=e=>{if(e.pointerType==="mouse"||e.target.closest(".bar")||pts.size>1)return;BG.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});pts.size===2?hold2():hold1(e)};
+BG.onpointermove=e=>{const p=pts.get(e.pointerId);if(!p||!grab)return;p.x=e.clientX;p.y=e.clientY;
+if(grab.two){const[a,b]=pts.values(),x=(a.x+b.x)/2,y=(a.y+b.y)/2;ox+=x-grab.x;oy+=y-grab.y;grab.x=x;grab.y=y;zoomAt(grab.z*Math.hypot(a.x-b.x,a.y-b.y)/grab.d,x,y);inside();return place()}
+const dx=p.x-grab.x,dy=p.y-grab.y;if(!grab.moved&&Math.hypot(dx,dy)<9)return;grab.moved=true;if(zm>1){ox=grab.ox+dx;oy=grab.oy+dy;inside()}else oy=dy;place()};
+BG.onpointerup=BG.onpointercancel=e=>{const p=pts.get(e.pointerId),g=grab;if(!p||!g)return;pts.delete(e.pointerId);if(pts.size){hold1(e);grab.moved=true;return}grab=null;if(g.two)return place(true);
+if(g.moved){if(zm===1){const v=Math.abs(oy)/Math.max(1,e.timeStamp-g.t);if(e.type==="pointerup"&&(Math.abs(oy)>110||Math.abs(oy)>40&&v>.5))return BG.close();ox=oy=0}return place(true)}
+if(e.type!=="pointerup"||e.timeStamp-g.t>400)return;if(tapT){clearTimeout(tapT);tapT=0;if(zm>1){zm=1;ox=oy=0}else{zoomAt(2.4,p.x,p.y);inside()}return place(true)}tapT=setTimeout(()=>{tapT=0;BG.classList.toggle("clean")},260)};
+
+/* 排版：粗體、動作、程式碼、標題、清單、網址。全部用文字節點組成，訊息裡的 HTML 不會生效 */
+const el=(t,x)=>{const n=document.createElement(t);if(x!==undefined)n.textContent=x;return n};
+function link(u,x){const a=el("a",x);a.href=u;a.target="_blank";a.rel="noopener noreferrer";return a}
+function inline(to,t){const re=/`([^`\n]+)`|\*\*([^*\n]+?)\*\*|\*([^*\n]+?)\*|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|https?:\/\/[^\s<>「」『』（）()，。、！？；："'`*]+/g;let at=0,m;
+while(m=re.exec(t)){to.append(t.slice(at,m.index));at=re.lastIndex;to.append(m[1]?el("code",m[1]):m[2]?el("b",m[2]):m[3]?el("em",m[3]):m[4]?link(m[5],m[4]):link(m[0],m[0]))}to.append(t.slice(at))}
+/* 回覆某一則：Muse 沒有這個欄位，所以把那句話引用在最前面一起送 */
+const QT=/^> (回覆[妳我]說的：[^\n]*)\n\n?/;
+function rich(to,t){to.replaceChildren();const qt=t.match(QT);if(qt){to.append(el("i",qt[1]));to.firstChild.className="qt";t=t.slice(qt[0].length)}t.split(/(```[\s\S]*?(?:```|$))/).forEach((p,n)=>{if(n%2)return to.append(el("pre",p.replace(/^```[^\n]*\n?/,"").replace(/\n?```$/,"")));
+(n?p.replace(/^\n/,""):p).split("\n").forEach((l,i)=>{if(i)to.append("\n");const h=l.match(/^#{1,6} +(.*)/);if(h){const b=el("b");inline(b,h[1]);return to.append(b)}inline(to,l.replace(/^(\s*)[*+-] +/,"$1• ").replace(/^> ?/,"｜"))})})}
+const sizeText=n=>n>1048576?(n/1048576).toFixed(1)+" MB":n?Math.ceil(n/1024)+" KB":"";
+function attach(f){const u=U("/file","&id="+f.id);if(f.kind==="file"){const a=el("a");a.className="doc";a.href=u+"&dl=1";a.download=f.name;a.append(el("span","⬇ "+f.name),el("small",sizeText(f.size)));return a}
+const v=el(f.kind);v.className="media";v.controls=true;v.preload="metadata";v.playsInline=true;setv(v,player.volume);v.title=f.name;v.src=u;v.onplay=()=>{quiet()};return v}
+
+/* 小夥伴做好的作品：點一下在新分頁打開 */
+function card(c){const a=link(c.url,"");a.className="card";if(c.image){const i=new Image;i.alt="";i.loading="lazy";i.onerror=()=>i.remove();i.src=U("/chatimage","&id="+c.image);a.append(i)}const s=el("small",c.summary?c.summary+" ":"");s.append(el("i","打開作品 ↗"));a.append(el("b",c.name),s);return a}
+
+/* 小夥伴給的選項：按下去就等於回她那句話 */
+function options(e,list){e.o.replaceChildren();for(const c of list||[])for(const t of c.items){const b=document.createElement("button");b.type="button";b.textContent=(t===c.chosen?"✓ ":"")+t;b.classList.toggle("yes",t===c.chosen);b.disabled=!!c.chosen;
+b.onclick=async()=>{options(e,list.map(x=>x===c?{...c,chosen:t}:x));if(!playing){$("cap").classList.remove("on");set("think")}try{await post("/send",{text:t})}catch(x){options(e,list);say(x.message);if(BUSY.has(state))set("idle")}};e.o.append(b)}}
+
+/* 聊天 */
+const keepUI=e=>{const b=e.d.querySelector(".keepv");if(b)b.hidden=!e.audio},keepVoice=id=>post("/album",{voice:id}).then(()=>say("收進相簿的「語音」了")).catch(x=>say(x.message));
+function show(m,live,at=null){let e=els[m.id];const again=e&&e.text===m.text; /* 重新連線時舊訊息會再送一次，不算有動靜 */if(!e){const d=document.createElement("div"),s=document.createElement("span"),o=document.createElement("div");d.className="m "+m.role;d.dataset.m=m.id;o.className="opts";const q=el("button","⋯");q.type="button";q.className="dots3";q.title="回覆、複製";q.setAttribute("aria-label","回覆、複製");q.onclick=()=>menu(els[m.id],d);d.addEventListener("click",()=>{if(els[m.id]?.p)release(els[m.id])});d.append(s,o,q);e=els[m.id]={d,s,o,pics:new Set,text:"",audio:""};
+if(m.role==="muse"&&m.text){const b=document.createElement("button");b.className="read";b.textContent="念給我聽";b.onclick=()=>{if(e.audio){line.push({id:m.id,audio:e.audio});next()}else{b.disabled=e.want=true;post("/speak",{id:m.id}).catch(x=>say(x.message)).finally(()=>setTimeout(()=>b.disabled=false,3000))}};d.append(b);const a=el("button","收進相簿");a.type="button";a.className="keepv";a.hidden=!m.audio;a.onclick=()=>keepVoice(m.id);d.append(a)}$("log").insertBefore(d,at)}
+const L=$("log"),near=!at&&L.scrollHeight-L.scrollTop-L.clientHeight<160;e.text=m.text;
+/* 會念的訊息：這台要出聲的話先不顯示，等聲音來了再一起出來 */
+if(live&&!e.free&&"pace"in m&&(!m.pace||m.pace===ME)&&$("go").hidden&&!muted&&!priv&&!rec&&(e.p||!e.s.firstChild)){if(!e.p){e.p=paced(e);e.d.classList.add("hold","hush");if(!playing&&!BUSY.has(state))set("think")}if(saying?.id!==m.id){e.p.wait();if(m.lead)e.p.type(m.lead)}}else{if(e.p)release(e);if(live&&m.role==="muse")e.free=true;rich(e.s,m.text)}
+for(const f of m.files||[])if(!e.pics.has(f.id)){e.pics.add(f.id);e.d.append(attach(f))}for(const c of m.cards||[])if(!e.pics.has(c.url)){e.pics.add(c.url);e.d.append(card(c))}if(m.choices?.length)options(e,m.choices);for(const i of m.images||[])if(!e.pics.has(i)){e.pics.add(i);e.d.append(photo(i))}if(m.audio)e.audio=m.audio;keepUI(e);if(near)L.scrollTop=1e9;
+if(live&&!again)awake();if(live&&m.role==="user"){if(raw==="reply")doing=raw="";if(!playing)set("think")};if(live&&m.role==="muse"){if(pill){pillDot(true);if(!again)PB?.postMessage({tip:priv?null:{id:m.id,text:m.text||"",what:m.files?.length?"傳了檔案":m.cards?.length?"傳了作品":"傳了圖片"}})}if(!e.p){answered();if(!playing&&m.text)cap(m.text)}}}
+let last={muse:"連線中"};let noteT;const LAMP=["小夥伴","翻譯","聲音"],lamps=[...document.querySelectorAll(".lamp")];
+/* 狀態燈：按一下收成三個小點，再按一下展開。有話要說時會暫時冒出來 */
+const say=(t,note=true)=>{$("say").textContent=t;$("st").classList.toggle("note",note&&!!t);$("toast").textContent=note?t:"";clearTimeout(noteT);if(note&&t)noteT=setTimeout(()=>say(last.voice||"",false),8000);foldUI()};
+const foldUI=()=>{const f=$("st").classList.contains("fold");$("st").title=f?"展開狀態":"收起狀態";$("st").setAttribute("aria-expanded",!f);$("st").setAttribute("aria-label",lamps.map(l=>l.dataset.t).join("，")+"，"+$("st").title)};
+/* 睡著時的提示可以點，點了馬上重試一次 */
+let offT;const offUI=t=>{if(!t&&offT&&last.muse==="睡著了")return;clearTimeout(offT);offT=0;const z=last.muse==="睡著了",o=$("off");o.disabled=!z;o.textContent=t||(z?"小夥伴睡著了 zzZ… 打開 Muse App 戳戳她，她就會醒來喔。叫醒了就點我一下":"離線中");if(t)offT=setTimeout(()=>{offT=0;offUI()},t.endsWith("…")?20000:5000)};
+$("off").onclick=async()=>{offUI("我去看看她醒了沒…");let r;try{r=(await post("/poke",{})).r}catch{}if(last.muse==="睡著了")offUI(r==="soon"?"剛剛才看過，等 10 秒再點我":r==="awake"?"她醒了，馬上來":"她還在賴床，等一下再點我")};
+const stat=s=>{last=s;[s.muse==="已連線"?"ok":s.muse,s.lm,s.tts].forEach((v,i)=>{const l=lamps[i];l.classList.toggle("ok",v==="ok");l.classList.toggle("bad",!!v&&v!=="ok");l.textContent=LAMP[i]+(v&&v!=="ok"?" "+v:"");l.dataset.t=LAMP[i]+(v==="ok"?" 正常"+(i===1&&s.by?"（"+s.by+"，先用 LM Studio）":""):" "+(v||"還不知道"))});const i=$("mb").firstElementChild,ok=s.muse==="已連線";i.className=ok?"ok":"bad";i.title=lamps.map(l=>l.dataset.t).join("\n");offUI();online(ok);say(s.voice||"",(s.voice||"").startsWith("沒有聲音"))};
+$("st").onclick=()=>{keep("fold",$("st").classList.toggle("fold")?1:0);foldUI()};$("st").classList.toggle("fold",keep("fold")==="1");
+/* 往上捲到頂就載入更早的聊天，畫面停在原來看的那一則 */
+const more=el("button");more.id="more";more.type="button";let from={before:0,more:true},busy=false;
+const moreUI=t=>{more.textContent=t||(from.more?"載入更早的聊天":"這是最早的聊天");more.disabled=busy||!from.more};
+async function older(){if(busy||!from.more)return;busy=true;moreUI("載入中…");const mine=run;let err="";
+try{for(let i=0,got=0;i<20&&!got&&from.more;i++){const r=await fetch(U("/older","&before="+from.before)),d=await r.json();if(!r.ok)throw Error(d.error);if(mine!==run)return;
+const L=$("log"),at=more.nextSibling,y=at?.getBoundingClientRect().top;for(const m of d.messages)if(!els[m.id]){show(m,false,at);got++}if(at)L.scrollTop+=at.getBoundingClientRect().top-y;from={before:d.before,more:d.more}}}
+catch{err="沒有載入，點一下重試"}finally{busy=false;moreUI(err);more.dataset.err=err}}
+more.onclick=older;const downUI=()=>{const L=$("log");$("down").hidden=L.scrollHeight-L.scrollTop-L.clientHeight<200};$("down").onclick=()=>{$("log").scrollTop=1e9;downUI()};
+$("log").onscroll=()=>{downUI();if($("log").scrollTop<200&&!more.dataset.err)older()};
+
+const rnd=()=>Math.random().toString(36).slice(2),ME=rnd(),DEV=keep("dev")||rnd();keep("dev",DEV);
+const KIND=/Android.*Mobile|iPhone/.test(navigator.userAgent)?"手機":!/Windows/.test(navigator.userAgent)&&navigator.maxTouchPoints>1?"平板":"電腦";
+const listen=()=>post("/listen",{c:ME,on:$("go").hidden?muted||priv?"muted":"on":"",p:priv}).catch(()=>{});let run="";
+let es;function connect(){es?.close();es=new EventSource(U("/events","&c="+ME+"&d="+DEV+"&n="+encodeURIComponent(KIND)));
+es.addEventListener("init",e=>{const d=JSON.parse(e.data);if(d.topic!==topic){stash();topic=d.topic;keep("topic",topic);unstash()}if(run!==d.run){run=d.run;busy=false;from={before:d.before,more:d.more};$("log").replaceChildren(more);for(const k in els)delete els[k];d.messages.forEach(m=>show(m,false));$("log").scrollTop=1e9;more.dataset.err="";moreUI()}
+else{if(!from.before&&d.before){from={before:d.before,more:d.more};moreUI()}d.messages.forEach(m=>show(m,false))}doingUI(d.doing);stat(d.status);listen()});
+es.addEventListener("doing",e=>doingUI(JSON.parse(e.data)));
+es.addEventListener("forget",()=>{for(const k in els)els[k].audio=""});
+es.addEventListener("message",e=>show(JSON.parse(e.data),true));es.addEventListener("status",e=>stat(JSON.parse(e.data)));
+es.addEventListener("choices",e=>{const c=JSON.parse(e.data);if(els[c.id])options(els[c.id],c.choices)});
+es.addEventListener("album",e=>albumState(JSON.parse(e.data)));es.addEventListener("audio",e=>{const a=JSON.parse(e.data),m=els[a.id];
+if(a.done){if(!m)return;m.done=true;m.want=false;if(a.audio){m.audio=a.audio;keepUI(m)}if(saying?.id!==a.id&&!line.some(x=>x.id===a.id)){m.p?.finish();if(!playing&&state==="talk"){clearTimeout(gapT);rest1()}}return}
+if(!a.part){skip.delete(a.id);if(m)m.done=false}
+if($("go").hidden&&!priv&&!skip.has(a.id)&&(m?.want||a.auto&&!muted&&(!a.to||a.to===ME))){line.push(a);next()}else release(m)});
+es.addEventListener("videos",loadClips);es.addEventListener("topics",e=>topicsUI(JSON.parse(e.data)));
+es.onerror=()=>{stat({muse:"和電腦斷線，重試中"})}}
+
+/* 手機鎖住或切到別的 App 後，連線常常已經斷了自己還不知道。一回來就重新接上，補齊漏掉的 */
+let awayAt=0,backAt=0;function wakeUp(){if(!run||document.hidden||Date.now()-backAt<2000)return;backAt=Date.now();connect()}
+if(!APP){document.addEventListener("visibilitychange",()=>{if(document.hidden)awayAt=Date.now();else if(Date.now()-awayAt>4000)wakeUp()});addEventListener("online",wakeUp)}
+
+/* 話題：主聊天以外的 Side chats。每台裝置各看各的 */
+let topics=[],seen={};try{seen=JSON.parse(keep("seen"))||{}}catch{}
+const unread=t=>t.id!==topic&&!!t.last&&seen[t.id]!==t.last,tsay=t=>$("ts").querySelector("p span").textContent=t;
+function topicsUI(list){topics=list;const now=list.find(t=>t.id===topic);if(!now)return go("");
+for(const t of list)if(t.last&&(t.id===topic||t.id===""&&seen[""]===undefined))seen[t.id]=t.last;else seen[t.id]??="";keep("seen",JSON.stringify(seen));
+$("tp").firstChild.textContent=now.name;$("tp").lastChild.hidden=!list.some(unread);if(pill&&list.some(unread))pillDot(true);$("tp").setAttribute("aria-label","話題："+now.name+(list.some(unread)?"，其他話題有新訊息":"")+"，按一下切換");
+if($("ts").open)rows()}
+function rows(){const box=$("ts").querySelector("section");if(box.contains(document.activeElement)&&document.activeElement.tagName==="INPUT")return;box.replaceChildren(...topics.map(t=>{const d=el("div"),b=el("button");b.type="button";b.className="go";b.setAttribute("aria-current",t.id===topic);b.append(el("span",t.name));
+if(t.gone)b.append(el("small","Muse 裡找不到了"));if(unread(t)){const i=el("i");i.className="dot";i.title="有新訊息";b.append(i)}b.onclick=()=>{closeTs();go(t.id)};d.append(b);
+if(t.id){const r=el("button","改名"),x=el("button","移除");r.type=x.type="button";r.onclick=()=>{const i=el("input"),ok=el("button","好");i.value=t.name;i.maxLength=40;i.setAttribute("aria-label","新的名稱");ok.type="button";const done=()=>{const n=i.value.trim();i.blur();n&&n!==t.name?act({do:"rename",id:t.id,name:n}):rows()};ok.onclick=done;i.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)done()};d.replaceChildren(i,ok);i.focus();i.select()};
+x.onclick=()=>{if(x.dataset.sure)return act({do:"remove",id:t.id});x.dataset.sure=1;x.textContent="確定移除";tsay("只從這裡的清單拿掉，Muse 裡的聊天還在");setTimeout(()=>{delete x.dataset.sure;x.textContent="移除"},5000)};d.append(r,x)}return d}))}
+async function act(b){tsay("處理中");try{const r=await post("/topic",b);tsay("");rows();return r}catch(x){tsay(x.message)}}
+function go(id){if(id===topic&&run)return;stash();topic=id;keep("topic",id);unstash();run="";quiet();clearTimeout(capTimer);$("cap").classList.remove("on");clearTimeout(backT);doing=raw="";set("idle");$("log").replaceChildren();for(const k in els)delete els[k];$("down").hidden=true;connect()}
+/* 選單滑到哪裡：0 是收起來，1 是全部出來 */
+const TS=$("ts");let dp=1,tsT;const slideTo=p=>{dp=p;TS.style.setProperty("--p",p)};
+function openTs(p=1){clearTimeout(tsT);if(!TS.open){tsay("");rows();quickUI();if(TOUCH)slideTo(0);pop(TS);TS.offsetWidth}if(TOUCH)slideTo(p)}
+function closeTs(){if(!TOUCH)return TS.close();slideTo(0);clearTimeout(tsT);tsT=setTimeout(()=>TS.close(),calm?0:220)}
+$("tp").onclick=()=>openTs();TS.querySelector("p button").onclick=closeTs;
+const quickUI=()=>{press("qmute",muted);press("qpriv",priv)};$("qalb").onclick=()=>{closeTs();openAlbum()};$("qset").onclick=()=>{closeTs();$("gear").click()};$("qmute").onclick=()=>{$("mute").click();quickUI()};$("qpriv").onclick=()=>{$("priv").click();closeTs()};$("qload").onclick=()=>location.reload();
+$("qurl").hidden=!PHONE;$("qurl").onclick=()=>{closeTs();PHONE.postMessage("url")};
+/* 手指：往右滑拉出選單，往左滑或點旁邊收起來；長按訊息跳出選單 */
+if(TOUCH){let g=null,pressT;const drop=()=>{clearTimeout(pressT);if(g?.on){TS.classList.remove("drag");dp>.4?slideTo(1):closeTs()}g=null};
+document.addEventListener("touchstart",e=>{const t=e.target,on=TS.open;if(g||e.touches.length>1)return drop();if(!on&&(document.querySelector("dialog[open]")||t.closest("input,#th,#rec,#go,video,audio")))return;
+const p=e.touches[0],m=!on&&t.closest(".m:not(.sel)");if(!t.closest(".m.sel"))for(const x of document.querySelectorAll(".m.sel"))x.classList.remove("sel");
+g={x:p.clientX,y:p.clientY,open:on,flat:!!t.closest("pre,textarea,#ts input"),lx:p.clientX,lt:e.timeStamp,v:0};if(m)pressT=setTimeout(()=>{if(g){g.held=true;navigator.vibrate?.(15);menu(els[m.dataset.m],m)}},450)},{passive:true});
+document.addEventListener("touchmove",e=>{if(!g||g.held)return;const p=e.touches[0],dx=p.clientX-g.x,dy=p.clientY-g.y;if(Math.hypot(dx,dy)>10)clearTimeout(pressT);
+if(!g.on){if(Math.abs(dy)>10&&Math.abs(dy)>=Math.abs(dx)){g=null;return}if(g.flat||(g.open?-dx:dx)<12||Math.abs(dx)<Math.abs(dy)*1.5)return;g.on=true;g.x=p.clientX;TS.classList.add("drag");if(!g.open){document.activeElement?.blur();openTs(0)}clearTimeout(tsT)}
+if(e.cancelable)e.preventDefault();const d=(p.clientX-g.x)/TS.offsetWidth;slideTo(Math.min(1,Math.max(0,g.open?1+d:d)));if(e.timeStamp>g.lt)g.v=(p.clientX-g.lx)/(e.timeStamp-g.lt);g.lx=p.clientX;g.lt=e.timeStamp},{passive:false});
+document.addEventListener("touchend",e=>{clearTimeout(pressT);if(!g)return;if(g.held){e.preventDefault();g=null;return}if(g.on&&Math.abs(g.v)>.35&&e.timeStamp-g.lt<80)dp=g.v>0?1:0;if(g.on)e.preventDefault();drop()},{passive:false});
+document.addEventListener("touchcancel",()=>{if(g?.held)g=null;else drop()});
+$("log").addEventListener("contextmenu",e=>{if(!e.target.closest(".sel,video,audio"))e.preventDefault()});
+TS.addEventListener("click",e=>{if(e.target===TS&&e.clientX>TS.getBoundingClientRect().right)closeTs()})}
+$("mn").addEventListener("click",e=>{const r=$("mn").getBoundingClientRect();if(e.target===$("mn")&&(e.clientX>r.right||e.clientX<r.left||e.clientY<r.top))$("mn").close()});
+async function copy(t,out=say){try{await navigator.clipboard.writeText(t)}catch{const a=el("textarea");a.value=t;(document.querySelector("dialog[open]")||document.body).append(a);a.select();const ok=document.execCommand("copy");a.remove();if(!ok)return out("沒有複製到，長按選「選取文字」自己選")}out("複製好了")}
+const M=$("mn"),sheet=t=>{M.lastChild.replaceChildren();M.firstChild.textContent=t;return(t,f)=>{const b=el("button",t);b.type="button";b.onclick=()=>{M.close();f()};M.lastChild.append(b)}};
+function menu(e,d){if(!e)return;const add=sheet(e.text.replace(QT,"").replace(/[*`]/g,"").replace(/\s+/g," ").slice(0,60)||"圖片"),pic=d.querySelector(".pic:not(.bad)"),read=d.querySelector(".read");
+if(e.text||pic)add("回覆",()=>{const x=e.text.replace(QT,"").replace(/```[\s\S]*?(```|$)/g,"（程式碼）").replace(/[*`]|^#+ /gm,"").replace(/\s+/g," ").trim()||"（圖片）";reply("回覆"+(d.classList.contains("user")?"我":"妳")+"說的："+(x.length>80?x.slice(0,80)+"…":x));T.focus()});
+if(e.text){add("複製",()=>copy(e.text.replace(QT,"")));if(TOUCH)add("選取文字",()=>{d.classList.add("sel");say("再長按一次就能選字")})}
+if(read)add("念給我聽",()=>read.click());if(read&&e.audio)add("把這句語音收進相簿",()=>keepVoice(d.dataset.m));if(d.classList.contains("user")&&e.text)add("放回輸入框，改了再送",()=>{T.value=e.text.replace(QT,"");grow();saveDraft();T.focus()});if(pic)add("看大圖",()=>pic.click());if(M.lastChild.children.length)pop(M)}
+/* 電腦：在訊息上按右鍵也會跳出選單。有選字、點在連結或影片上時，留給原本的右鍵 */
+if(!TOUCH)$("log").addEventListener("contextmenu",e=>{const d=e.target.closest(".m");if(!d||String(getSelection())||e.target.closest("a,video,audio"))return;e.preventDefault();menu(els[d.dataset.m],d)});
+/* 相簿：電腦的 album 資料夾裡有什麼就顯示什麼 */
+const AL=$("al"),AB=$("abox"),PL=$("pl"),PV=PL.firstChild,AK=[["image","圖片"],["video","影片"],["audio","語音"],["other","其他"]];let shelfOn=keep("album")||"image",album=null,albT,adding="";
+const aurl=(k,f,q="")=>U("/albumfile","&d="+k+"&n="+encodeURIComponent(f.n)+"&v="+f.v+q),asay=()=>{const s=album||{};$("amore").firstChild.textContent=adding||(s.scanning?"正在翻以前的聊天":"")+(s.scanning&&s.left?"，":"")+(s.left?"還有 "+s.left+" 個在收":"")||s.note||"小夥伴傳來的會自動收進來";$("aold").disabled=!!s.scanning};
+const shortName=n=>n.replace(/^\d{4}-\d\d-\d\d \d{4} /,"").replace(/\.[^.]+$/,"");
+function openAlbum(){if(priv)return say("私人模式中，先關掉才能看相簿");if(!AL.open)pop(AL);AB.scrollTop=0;readAlbum()}
+async function readAlbum(){try{const r=await fetch(U("/album"));if(!r.ok)throw 0;const was=album&&JSON.stringify(album.files);album=await r.json();if(was!==JSON.stringify(album.files)||!AB.firstChild)drawAlbum();asay()}catch{adding="";$("amore").firstChild.textContent="相簿打不開，等一下再試"}}
+function albumState(s){if(!AL.open)return;if(album)Object.assign(album,s);asay();clearTimeout(albT);albT=setTimeout(readAlbum,300)}
+function drawAlbum(){const top=AB.scrollTop,k=shelfOn,list=album.files[k]||[];AL.querySelector("nav").replaceChildren(...AK.map(([i,n])=>{const b=el("button",n);b.type="button";b.setAttribute("aria-pressed",i===k);b.append(el("small",album.files[i].length||""));b.onclick=()=>{shelfOn=i;keep("album",i);drawAlbum();AB.scrollTop=0};return b}));
+const playing=[...AB.querySelectorAll("audio")].find(a=>!a.paused),out=[];let month="";AB.className=k==="image"||k==="video"?"grid":"";
+for(const f of list){const d=new Date(f.t),m=d.getFullYear()+" 年 "+(d.getMonth()+1)+" 月";if(m!==month){month=m;out.push(el("h3",m))}out.push(AB.className?tile(k,f):playing?.dataset.n===f.n?playing.parentNode:line1(k,f))}
+if(!out.length)out.push(el("p",{image:"還沒有圖片",video:"還沒有影片",audio:"還沒有語音。念過的句子可以按「收進相簿」",other:"不是圖片、影片、語音的會放在這裡"}[k]));AB.replaceChildren(...out);AB.scrollTop=top}
+const more3=(k,f)=>{const b=el("button","⋯");b.type="button";b.className="dot3";b.setAttribute("aria-label",shortName(f.n)+" 的選單");b.onclick=()=>fileMenu(k,f);return b};
+function tile(k,f){const d=el("div"),b=el("button"),i=new Image,none=()=>b.replaceChildren(el("span",shortName(f.n)));d.className="at"+(k==="video"?" mv":"");b.type="button";b.setAttribute("aria-label",shortName(f.n));i.alt="";i.loading="lazy";i.draggable=false;i.onerror=none;i.src=aurl(k,f,"&small=1");b.append(i);
+b.onclick=()=>k==="image"?view(aurl(k,f),aurl(k,f,"&dl=1")):play(f);d.oncontextmenu=e=>{e.preventDefault();fileMenu(k,f)};d.append(b,more3(k,f));return d}
+function line1(k,f){const d=el("div"),s=el("span",shortName(f.n)),t=new Date(f.t);d.className="ar";s.append(el("small",(t.getMonth()+1)+"/"+t.getDate()+" "+String(t.getHours()).padStart(2,0)+":"+String(t.getMinutes()).padStart(2,0)+"　"+sizeText(f.size)));d.append(s,more3(k,f));
+if(k==="audio"){const a=el("audio");a.className="media";a.controls=true;a.preload="none";setv(a,player.volume);a.dataset.n=f.n;a.src=aurl(k,f);a.onplay=()=>{hush();for(const x of AB.querySelectorAll("audio"))if(x!==a)x.pause()};d.append(a)}return d}
+const hush=quiet;
+function play(f){hush();PV.src=aurl("video",f);setv(PV,player.volume);PL.querySelector("a").href=aurl("video",f,"&dl=1");pop(PL);PV.play().catch(()=>{})}
+PV.onerror=()=>{if(PL.open)say("這支影片在這裡播不出來，可以存下來看")};PL.addEventListener("close",()=>{PV.pause();PV.removeAttribute("src");PV.load()});PL.querySelector("button").onclick=()=>PL.close();
+function fileMenu(k,f){const add=sheet(shortName(f.n));add("存到這台裝置",()=>{const a=el("a");a.href=aurl(k,f,"&dl=1");a.download=f.n;AL.append(a);a.click();a.remove()});add("從相簿移除",()=>{const sure=sheet("移除「"+shortName(f.n)+"」？檔案會搬到電腦的「移除的」資料夾");sure("確定移除",()=>post("/album",{d:k,remove:f.n}).then(readAlbum).catch(x=>{$("amore").firstChild.textContent=x.message}));sure("不要",()=>{});pop(M)});pop(M)}
+$("alb").onclick=openAlbum;$("ashut").onclick=()=>AL.close();AL.addEventListener("close",()=>{for(const a of AB.querySelectorAll("audio"))a.pause();document.activeElement?.blur()});
+$("aold").onclick=()=>post("/album",{scan:true}).catch(x=>{$("amore").firstChild.textContent=x.message});$("aopen").hidden=!(APP||/^(127\.|localhost)/.test(location.hostname));$("aopen").onclick=()=>post("/system",{album:true}).catch(()=>{});
+$("aput").onclick=()=>$("afile").click();$("afile").onchange=async()=>{const l=[...$("afile").files],bad=[];$("afile").value="";$("aput").disabled=true;let n=0;for(const f of l){adding="正在放 "+(++n)+" / "+l.length;asay();try{if(f.size>2147483648)throw 0;const r=await fetch(U("/albumadd","&n="+encodeURIComponent(f.name)),{method:"POST",body:f});if(!r.ok)throw 0}catch{bad.push(f.name)}}
+adding="";$("aput").disabled=false;await readAlbum();if(l.length)$("amore").firstChild.textContent=bad.length?"沒有放進來："+bad.join("、"):"放好了 "+l.length+" 個"};
+/* 手機的返回鍵：先關最上面打開的東西。都沒有就回傳 false，由手機版 App 離開 */
+function goBack(){if(rec){stopRec(false);return true}const d=[...document.querySelectorAll("dialog[open]")].pop();if(d){d===TS?closeTs():d.close();return true}return false}
+const join=async(b,...clear)=>{const r=await act(b);if(r){for(const i of clear)$(i).value="";closeTs();go(r.id)}};
+$("ts").addEventListener("close",()=>document.activeElement?.blur());      // 不然話題那一條會留著黃框
+$("stage").addEventListener("mousedown",e=>{if(small&&!e.target.closest("button,#cap"))e.preventDefault()});      // 拖小窗時不要選到文字
+$("tnb").onclick=()=>join({do:"new",name:$("tn").value},"tn");$("tlb").onclick=()=>join({do:"add",link:$("tl").value,name:$("tm").value},"tl","tm");
+/* 打到一半的字：每個話題分開記在這台，圖片只記到關掉為止 */
+let re="";const res={},reply=q=>{re=q;$("rep").hidden=!q;$("rep").firstChild.textContent=q};$("rep").lastChild.onclick=()=>reply("");
+let pend=[],drafts={};const pends={};try{drafts=JSON.parse(keep("drafts"))||{}}catch{}
+const saveDraft=()=>{if(T.value)drafts[topic]=T.value;else delete drafts[topic];keep("drafts",JSON.stringify(drafts))};
+const stash=()=>{saveDraft();if(pend.length)pends[topic]=pend;pend=[];res[topic]=re},unstash=()=>{T.value=drafts[topic]||"";const p=pends[topic]||[];delete pends[topic];hold(p);reply(res[topic]||"");grow()};
+const T=$("t"),grow=()=>{T.style.height="46px";T.style.height=Math.min(180,T.scrollHeight+2)+"px";T.style.overflowY=T.scrollHeight>178?"auto":"hidden"};T.oninput=()=>{grow();saveDraft()};
+T.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229&&!matchMedia("(pointer:coarse)").matches){e.preventDefault();$("f").requestSubmit()}};
+/* 要傳的圖片和檔案。圖片太大或格式不收的，縮小並轉成 JPEG；檔案照原樣 */
+const FULL=2*1024*1024,sum=l=>l.reduce((n,p)=>n+p.blob.size,0),drop1=p=>{if(p.url)URL.revokeObjectURL(p.url)};
+function hold(l){for(const p of pend)if(!l.includes(p))drop1(p);pend=l;const A=$("att");A.hidden=!l.length;A.classList.remove("busy");A.replaceChildren(...l.map(p=>{const d=el("div"),s=el("span"),x=el("button","✕");
+if(p.url){const i=new Image;i.src=p.url;i.alt=p.name;d.append(i)}s.append(el("b",p.name),sizeText(p.blob.size));d.title=p.name;x.type="button";x.setAttribute("aria-label","拿掉 "+p.name);x.onclick=()=>hold(pend.filter(o=>o!==p));d.append(s,x);return d}))}
+unstash();connect();
+const PIC=["image/jpeg","image/png","image/gif","image/webp"];
+async function shrink(file,max){if(file.size<=max&&PIC.includes(file.type))return file;const i=await createImageBitmap(file);let side=2048,b=null;
+while(!b||b.size>max){const k=Math.min(1,side/Math.max(i.width,i.height)),c=el("canvas");c.width=Math.max(1,i.width*k);c.height=Math.max(1,i.height*k);const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(i,0,0,c.width,c.height);b=await new Promise(r=>c.toBlob(r,"image/jpeg",.88));side*=.75}return b}
+let taking=Promise.resolve();/* 清單要當下就抄起來：選擇框清空、貼上或拖放結束後，瀏覽器會把原本的清單清掉 */
+const take=files=>{const l=[...files||[]];return taking=taking.then(()=>take1(l)).catch(()=>say("這個檔案打不開"))};
+async function take1(files){const at=topic,add=[];let no="";
+for(const f of files){let b=f,url="";if(f.type.startsWith("image/"))try{b=await shrink(f,FULL-1024);url=URL.createObjectURL(b)}catch{b=f}
+else try{await f.slice(0,1).arrayBuffer()}catch{no="資料夾不能傳，要選裡面的檔案";continue}
+if(!b.size){no=f.name+" 是空的";continue}add.push({blob:b,src:f,url,name:f.name||"圖片.png"})}
+/* 官方一次最多收 2 MB：放不下時先把圖片再縮小，還是放不下就說 */
+let l=[...pend,...add];if(at!==topic){add.forEach(drop1);return}
+const pics=l.filter(p=>p.url),rest=sum(l)-sum(pics);if(sum(l)>FULL&&pics.length&&(FULL-rest)/pics.length>60000)for(const p of pics){const b=await shrink(p.src,Math.floor((FULL-rest)/pics.length)-1024);if(b!==p.blob){drop1(p);p.blob=b;p.url=URL.createObjectURL(b)}}
+if(at!==topic){add.forEach(drop1);return}
+while(sum(l)>FULL&&add.length){const p=add.reduce((a,b)=>b.blob.size>a.blob.size?b:a);add.splice(add.indexOf(p),1);l=l.filter(o=>o!==p);drop1(p);no=p.name+" 放不下，Muse 一次最多收 2 MB"}
+hold(l);if(no)say(no);if(add.length)T.focus()}
+$("clip").onclick=()=>$("pick").click();$("pick").onchange=()=>{take($("pick").files);$("pick").value=""};
+/* 打開聊天再放進去。私人模式中看不到聊天，先不收 */
+const into=()=>{if(priv){say("私人模式中，先關掉才能傳檔案");return false}setBare(false);chat(true);return true};
+addEventListener("paste",e=>{const d=e.clipboardData,t=d?.getData("text/plain");if(!d||document.querySelector("dialog[open]"))return;
+if(d.files.length&&!t){e.preventDefault();if(into())take(d.files)}else if(t&&!e.target.closest?.("input,textarea")){e.preventDefault();if(into()){T.focus();T.setRangeText(t,T.selectionStart,T.selectionEnd,"end");grow();saveDraft()}}});
+addEventListener("dragover",e=>{e.preventDefault();$("side").classList.add("drop")});addEventListener("dragleave",e=>{if(!e.relatedTarget)$("side").classList.remove("drop")});
+addEventListener("drop",e=>{$("side").classList.remove("drop");if(!e.dataTransfer?.files.length)return;e.preventDefault();if(into())take(e.dataTransfer.files)});
+const b64=b=>new Promise((r,j)=>{const f=new FileReader;f.onload=()=>r(f.result.split(",")[1]);f.onerror=j;f.readAsDataURL(b)});
+let sending=false;
+$("f").onsubmit=async e=>{e.preventDefault();const v=T.value.trim(),p=pend,at=topic,q=re,all=q?"> "+q+"\n\n"+v:v;if(sending||!v&&!p.length)return;sending=true;T.value="";reply("");grow();saveDraft();$("att").classList.add("busy");if(!playing)set("think");
+try{if(p.length){await post("/sendfiles",{text:all,files:await Promise.all(p.map(async f=>({name:f.name,mime:f.blob.type,data:await b64(f.blob)})))});if(at===topic)hold(pend.filter(x=>!p.includes(x)));else{(pends[at]||[]).filter(x=>p.includes(x)).forEach(drop1);pends[at]=(pends[at]||[]).filter(x=>!p.includes(x))}}else await post("/send",{text:all})}
+catch(x){if(at===topic){if(!re)reply(q);if(!T.value)T.value=v;grow();saveDraft()}else{res[at]||=q;drafts[at]??=v;keep("drafts",JSON.stringify(drafts))}say(x.message);if(BUSY.has(state))set("idle")}finally{sending=false;$("att").classList.remove("busy")}};
+
+/* 麥克風：按一下開始，再按一下送出。整理成 16 kHz 單聲道 WAV 傳給小夥伴，最長 60 秒 */
+const MAXREC=60;let opening=false;
+function wav(f){const n=f.length,b=new DataView(new ArrayBuffer(44+n*2)),t=(o,s)=>{for(let i=0;i<4;i++)b.setUint8(o+i,s.charCodeAt(i))};
+t(0,"RIFF");b.setUint32(4,36+n*2,true);t(8,"WAVE");t(12,"fmt ");b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,16000,true);b.setUint32(28,32000,true);b.setUint16(32,2,true);b.setUint16(34,16,true);t(36,"data");b.setUint32(40,n*2,true);
+for(let i=0;i<n;i++)b.setInt16(44+i*2,Math.max(-1,Math.min(1,f[i]))*32767,true);return b.buffer}
+async function startRec(){if(opening||rec)return;
+if(!navigator.mediaDevices?.getUserMedia)return say("這個網址不能用麥克風，平板請改用 https 開頭的那個網址");
+opening=true;let s;try{s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
+catch(x){return say(x.name==="NotAllowedError"?"麥克風沒有允許，請在網址列旁邊打開":x.name==="NotFoundError"?"找不到麥克風":"麥克風打不開："+x.name)}finally{opening=false}
+const ac=new AudioContext,an=ac.createAnalyser(),lv=new Float32Array(an.fftSize=1024),mr=new MediaRecorder(s),parts=[],t0=performance.now();ac.createMediaStreamSource(s).connect(an);
+const r=rec={mr,send:false};quiet();$("cap").classList.remove("on");
+r.timer=setInterval(()=>{const t=(performance.now()-t0)/1000;an.getFloatTimeDomainData(lv);let p=0;for(const x of lv)p=Math.max(p,Math.abs(x));$("lv").style.transform="scale("+(0.6+Math.min(1,p*3))+")";$("sec").textContent="錄音中 0:"+String(Math.min(59,t|0)).padStart(2,"0");if(t>=MAXREC-.5)stopRec(true)},100);
+mr.ondataavailable=e=>{if(e.data.size)parts.push(e.data)};
+mr.onstop=async()=>{clearInterval(r.timer);s.getTracks().forEach(t=>t.stop());if(rec===r)rec=null;recUI(false);try{if(r.send)await sendVoice(ac,new Blob(parts,{type:mr.mimeType}))}catch(x){say("語音沒有送出："+x.message);if(BUSY.has(state))set("idle")}finally{ac.close();next()}};
+s.getAudioTracks()[0].onended=()=>stopRec(false);mr.start();stat(last);recUI(true)}
+function stopRec(send){if(rec&&rec.mr.state!=="inactive"){rec.send=send;rec.mr.stop()}}
+function recUI(on){$("rec").hidden=!on;for(const b of["mic","mic2"]){press(b,on);$(b).title=on?"送出":"用說的";$(b).setAttribute("aria-label",$(b).title)}wake()}
+async function sendVoice(ac,blob){const a=await ac.decodeAudioData(await blob.arrayBuffer());if(a.duration<.4)throw Error("太短了");
+const o=new OfflineAudioContext(1,Math.min(MAXREC*16000,Math.ceil(a.duration*16000)),16000),n=o.createBufferSource();n.buffer=a;n.connect(o.destination);n.start();const f=(await o.startRendering()).getChannelData(0);
+let p=0;for(const x of f)p=Math.max(p,Math.abs(x));if(p<.01)throw Error("沒有聽到聲音，請檢查麥克風");
+if(!playing)set("think");const r=await fetch(U("/voice"),{method:"POST",headers:{"Content-Type":"audio/wav"},body:wav(f)});if(!r.ok)throw Error((await r.json()).error||"失敗")}
+$("mic").onclick=$("mic2").onclick=()=>rec?stopRec(true):startRec();$("drop").onclick=()=>stopRec(false);
+addEventListener("keydown",e=>{if(e.key==="Escape"&&rec)stopRec(false)});
+
+/* 按鈕 */
+const press=(b,on)=>$(b).setAttribute("aria-pressed",on);
+/* 外觀：字體、背景明暗、聊天視窗透明度，每台各自記住 */
+const paintUI=()=>{const f=+(keep("fs")??100),d=+(keep("dark")??0),c=+(keep("veil")??45),s=document.documentElement.style;s.setProperty("--fs",f/100);s.setProperty("--dark",d/100);s.setProperty("--sa",1-c/100);s.setProperty("--ba",1-c/250);
+for(const[k,v]of[["fs",f],["dark",d],["clear",c]]){$("l"+k).value=v;$("o"+k).textContent=v+"%"}};for(const k of["fs","dark","clear"])$("l"+k).oninput=e=>{keep(k==="clear"?"veil":k,e.target.value);paintUI();if(k==="fs")grow()};paintUI();
+$("dress").onclick=()=>{pi++;pic()};
+const fill=on=>{B.toggle("fill",on);press("fit",on)};$("fit").onclick=()=>{fill(!B.contains("fill"));keep("cover",B.contains("fill")?1:0)};
+fill((keep("cover")??"1")==="1");      // 沒按過按鈕的話，預設填滿
+/* 聊天視窗要不要開、收起介面、私人模式，三個一起決定畫面 */
+let want=keep("chat")!=="0";
+let small=false,pill=false;      // 懸浮小窗、收起來只剩小頭像，由 EXE 決定
+const layout=()=>{const b=bare&&!small;B.toggle("mini",small);B.toggle("chat",want&&!priv&&!b);B.toggle("bare",b);B.toggle("priv",priv);for(const i of["talk","mtalk"])press(i,want&&!priv);for(const i of["priv","mpriv"])press(i,priv)};
+const chat=on=>{want=on;keep("chat",on?1:0);layout()};$("talk").onclick=()=>priv?say("私人模式中，先關掉才能看聊天"):chat(!want);
+const setBare=on=>{bare=on;layout();document.activeElement?.blur()};
+$("bare").onclick=()=>{setBare(true);keep("bare",1);wake()};$("show").onclick=()=>{setBare(false);keep("bare",0);wake()};
+$("priv").onclick=()=>{priv=!priv;keep("priv",priv?1:0);if(priv){quiet();clearTimeout(capTimer);$("cap").classList.remove("on");$("cap").textContent="";for(const m of document.querySelectorAll(".media"))m.pause();for(const i of["mn","big","pl","al"])if($(i).open)$(i).close()}say(last.voice||"",false);layout();listen()};
+/* 進全螢幕自動收起介面，離開時回到原本的樣子 */
+let before=false,wide=false;const widen=on=>{if(on===wide)return;wide=on;if(on)before=bare;setBare(on||before);if(APP)location.href="musealive://full/"+(on?1:0);wake()};
+document.addEventListener("fullscreenchange",()=>{if(!APP)widen(!!document.fullscreenElement)});
+if(APP)addEventListener("keydown",e=>{if(e.key==="Escape"&&wide&&!rec&&!document.querySelector("dialog[open]"))widen(false)});
+/* 懸浮小窗：視窗大小由 EXE 改，改好會呼叫 mini() */
+function mini(m){$("small").hidden=false;const on=m>0,p=m===2;pill=p;if(p)for(const d of document.querySelectorAll("dialog[open]"))d.close();const same=on===small;small=on;pillDot(false);if(same)return;if(on&&wide){wide=false;bare=before}layout();const L=$("log");L.scrollTop=1e9;requestAnimationFrame(()=>{L.scrollTop=1e9;downUI()});wake()}
+const shell=c=>location.href="musealive://"+c;$("small").onclick=()=>shell("mini/1");$("mbig").onclick=()=>shell("mini/0");$("mhide").onclick=()=>shell("hide");$("mpill").onclick=()=>shell("mini/2");const pillUI=()=>$("opill").textContent=$("lpill").value+"%";$("spilll").hidden=!APP;$("lpill").oninput=()=>{keep("pillsize",$("lpill").value);pillUI()};$("gear").addEventListener("click",()=>{$("lpill").value=keep("pillsize")||100;pillUI()});$("mgear").onclick=()=>$("gear").click();$("malb").onclick=()=>$("alb").click();$("mstop").onclick=()=>$("stop").click();
+/* 小頭像：動超過一點點算拖，不然算點 */
+/* 設定裡的影片：新增、替換、移除。先確定這台播得出來才傳 */
+const VT=[["morning","早上"],["day","白天"],["evening","傍晚"],["night","晚上"]].map(([k,n])=>[k,n,"","沒有，先用待機的"]);let vopen=false;
+const VK=[["idle","待機","平常的樣子","沒有的話用圖片代替"],["think","思考","她在想、規劃","沒有，先用待機的"],["research","查資料","她在找資料","沒有，先用思考的"],["work","做事","忙超過 15 秒，或在處理事情、產生內容","沒有，先用思考的"],["talk","說話","念出聲音時","沒有，先用待機的"],["offline","離線","連不上小夥伴，或閒置太久在休息","沒有，先用待機的"]];
+let vjob=null;const vsay=t=>$("vtell").textContent=t,choose=j=>{vjob=j;$("vfile").click()};
+function videoUI(){if(!$("set").open)return;const row=([k,name,when,none])=>{const d=el("div"),h=el("div"),s=el("span",name),add=el("button","新增");d.className="vk";if(when)s.append(el("small",when));else{const i=el("input");i.type="time";i.value=times[k];i.required=true;i.setAttribute("aria-label",name+"從幾點開始");i.onchange=async()=>{if(!i.value)return i.value=times[k];const was=times;times={...times,[k]:i.value};try{await post("/settings",{times});vsay(name+"改成 "+i.value+" 開始");clock()}catch(x){times=was;i.value=was[k];vsay(x.message)}};s.append(" 從 ",i)}add.type="button";add.setAttribute("aria-label","新增"+name+"影片");add.onclick=()=>choose({k});h.append(s,add);d.append(h);
+const mine=[...vids.values()].filter(x=>x.k===k).sort((a,b)=>a.n.localeCompare(b.n));if(!mine.length)d.append(el("small",none));
+for(const x of mine){const r=el("div"),v=el("video"),a=el("button","替換"),b=el("button","移除");r.className="vt";v.muted=v.loop=v.playsInline=true;v.preload="metadata";v.src=x.url;v.title="點一下試播";v.onclick=()=>v.paused?v.play().catch(()=>{}):v.pause();a.type=b.type="button";a.setAttribute("aria-label","替換 "+x.n);a.onclick=()=>choose({k,old:x.n});
+b.onclick=async()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent="確定移除？";setTimeout(()=>{delete b.dataset.sure;b.textContent="移除"},4000);return}try{await post("/videoremove",{n:x.n});vsay("移除了，檔案搬到「換下來的」資料夾");loadClips()}catch(e){vsay(e.message)}};r.append(v,el("small",x.n+"　"+(x.size/1048576).toFixed(1)+" MB"),a,b);d.append(r)}return d};
+const g=el("details"),t=el("summary","依時間換待機影片");g.id="vtimes";g.open=vopen;g.ontoggle=()=>vopen=g.open;t.append(el("small","從那個時間開始，到下一個時段為止。改了馬上生效"));g.append(t,...VT.map(row));const[first,...rest]=VK.map(row);$("vlist").replaceChildren(first,g,...rest)}
+$("vfile").onchange=async()=>{const f=$("vfile").files[0],j=vjob;$("vfile").value="";if(!f||!j)return;if(f.size>200*1048576)return vsay("影片太大，最多 200 MB");if(!/\.(mp4|webm)$/i.test(f.name)&&!["video/mp4","video/webm"].includes(f.type))return vsay("只能用 MP4 或 WebM 影片");
+const url=URL.createObjectURL(f);$("vlist").classList.add("busy");vsay("檢查影片");try{const n=await media(url,true);n.removeAttribute("src");n.load();vsay("傳送中，大的影片要等一下");const r=await fetch(U("/video","&kind="+j.k+(j.old?"&old="+encodeURIComponent(j.old):"")),{method:"POST",body:f}),d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"沒有存好");await loadClips();vsay((j.old?"換好了：":"加好了：")+d.name)}
+catch(x){vsay(x.message==="Failed to fetch"?"沒有傳完，請再試一次":x.message)}finally{URL.revokeObjectURL(url);$("vlist").classList.remove("busy")}};
+$("vopen").hidden=!(APP||/^(127\.|localhost)/.test(location.hostname));$("vopen").onclick=()=>post("/system",{videos:true}).catch(x=>vsay(x.message));$("set").addEventListener("close",()=>{$("vlist").replaceChildren();vsay("")});
+/* 小頭像的圖片或影片：露出哪裡和放大多少記在這台電腦 */
+const FC=$("fbox").querySelector(".fc");let face=null,fview={x:.5,y:.5,z:1};
+const fsize=()=>{const r=face?face.w/face.h:1;return[Math.max(r,1)*fview.z,Math.max(1/r,1)*fview.z]};
+function faceUI(){const[w,h]=fsize();if(FC.firstChild){const s=FC.firstChild.style;s.width=w*100+"%";s.height=h*100+"%";s.left=-(w-1)*fview.x*100+"%";s.top=-(h-1)*fview.y*100+"%"}$("fzoom").value=fview.z}
+/* 先確定這台打得開，才拿來用 */
+const media=(url,video)=>new Promise((ok,no)=>{const n=el(video?"video":"img");if(video){n.muted=n.loop=n.playsInline=true;n.onloadeddata=()=>n.videoWidth?ok(n):no(Error("影片裡沒有畫面"))}else{n.alt="";n.onload=()=>ok(n)}n.onerror=()=>no(Error(video?"這支影片播不出來，換 MP4（H.264）試試":"這張圖打不開"));n.src=url});
+async function useFace(blob){const url=URL.createObjectURL(blob),v=blob.type.startsWith("video");let n;try{n=await media(url,v)}catch(x){URL.revokeObjectURL(url);throw x}
+if(face)URL.revokeObjectURL(face.url);face={url,v,w:n.naturalWidth||n.videoWidth,h:n.naturalHeight||n.videoHeight};FC.replaceChildren(n);faceUI();facePlay()}
+function facePlay(){if(face?.v)$("set").open?FC.firstChild.play().catch(()=>{}):FC.firstChild.pause()}
+const loadFace=async()=>{const r=await fetch(U("/face"));if(!r.ok)throw Error("頭像沒有載入");await useFace(await r.blob())},saveView=()=>keep("face",JSON.stringify(fview));
+if(APP){$("sface").hidden=false;try{fview={...fview,...JSON.parse(keep("face"))}}catch{}loadFace().catch(x=>$("ftell").textContent=x.message);$("set").addEventListener("close",facePlay)}
+const sendFace=async b=>{const r=await fetch(U("/face"),{method:"POST",headers:{"Content-Type":b?.type||"image/png"},body:b||""});if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||"沒有存到");PB?.postMessage({face:1})};
+$("fpick").onclick=()=>$("ffile").click();$("ffile").onchange=async()=>{const f=$("ffile").files[0];$("ffile").value="";if(!f)return;const say=t=>$("ftell").textContent=t;if(f.size>60*1048576)return say("檔案太大，最多 60 MB");
+say("處理中");const old=fview;try{fview={x:.5,y:.5,z:1};await useFace(f);await sendFace(f);saveView();say("換好了，拖一拖圓圈選位置")}catch(x){fview=old;loadFace().catch(()=>{});say(x.message)}};
+$("fback").onclick=async()=>{try{await sendFace(null);fview={x:.5,y:.5,z:1};saveView();await loadFace();$("ftell").textContent="換回原本的了"}catch(x){$("ftell").textContent=x.message}};
+$("fzoom").oninput=e=>{fview.z=+e.target.value;faceUI();saveView()};
+let slide=null;FC.onpointerdown=e=>{e.preventDefault();slide={x:e.clientX,y:e.clientY};FC.setPointerCapture(e.pointerId)};FC.onpointerup=FC.onpointercancel=()=>{slide=null;saveView()};
+FC.onpointermove=e=>{if(!slide)return;const[w,h]=fsize(),p=FC.offsetWidth,go=(v,d,s)=>s>1.001?Math.min(1,Math.max(0,v-d/(p*(s-1)))):v;fview.x=go(fview.x,e.clientX-slide.x,w);fview.y=go(fview.y,e.clientY-slide.y,h);slide={x:e.clientX,y:e.clientY};faceUI()};
+function pillDot(on){dot=on;tellPill()}
+if(PB)PB.onmessage=e=>{if(e.data.hi)tellPill()};
+for(const w of["n","s","e","w","ne","nw","se","sw"]){const d=el("div");d.className="ed "+w;d.onpointerdown=e=>{if(!e.button){e.preventDefault();shell("size/"+w)}};document.body.append(d)}
+/* 小窗上面那排按鈕像抽屜：滑鼠進到小窗就滑下來，離開就收回去。用鍵盤切過去也會出來 */
+const near=on=>B.toggle("near",on);for(const n of["pointermove","pointerdown"])addEventListener(n,()=>small&&near(true));
+document.documentElement.addEventListener("mouseleave",()=>near(false));$("mb").addEventListener("focusin",()=>{if($("mb").matches(":has(:focus-visible)"))near(true)});$("mb").addEventListener("focusout",()=>{if(!$("mb").matches(":hover"))near(false)});
+$("mb").addEventListener("pointerdown",e=>{if(e.button===0&&!e.target.closest("button")){e.preventDefault();shell("drag")}});
+$("mtalk").onclick=()=>$("talk").click();$("mmute").onclick=()=>$("mute").click();$("mpriv").onclick=()=>$("priv").click();
+$("stage").addEventListener("pointerdown",e=>{if(small&&e.button===0&&!e.target.closest("button,#cap,#rec"))shell("drag")});
+/* 聊天視窗的高低和收起來：大視窗和小窗各記各的高低 */
+const tall=()=>{const s=document.documentElement.style;for(const[k,v]of[["high","--ch"],["highm","--chm"]]){const h=+keep(k);h?s.setProperty(v,h+"dvh"):s.removeProperty(v)}};tall();
+const atEnd=()=>{const L=$("log");return L.scrollHeight-L.scrollTop-L.clientHeight<160},setTall=h=>{const e=atEnd();keep(small?"highm":"high",Math.round(Math.min(95,Math.max(15,h))*10)/10);tall();if(e)$("log").scrollTop=1e9;downUI()};
+const foldChat=on=>{const e=atEnd();B.toggle("folded",on);keep("folded",on?1:0);$("fold").title=on?"展開聊天":"收起聊天";$("fold").setAttribute("aria-label",$("fold").title);$("fold").setAttribute("aria-expanded",!on);if(!on){if(e||!$("log").scrollTop)$("log").scrollTop=1e9;downUI();$("cap").classList.remove("on")}};
+foldChat(keep("folded")==="1");$("fold").onclick=()=>foldChat(!B.contains("folded"));
+let pull=null;$("th").onpointerdown=e=>{if(e.button||B.contains("folded")||e.target.closest("button"))return;pull={y:e.clientY,h:$("side").offsetHeight};$("th").setPointerCapture(e.pointerId)};
+$("th").onpointermove=e=>{if(pull)setTall((pull.h+pull.y-e.clientY)/innerHeight*100)};$("th").onpointerup=$("th").onpointercancel=()=>pull=null;
+$("grip").onkeydown=e=>{const d={ArrowUp:5,ArrowDown:-5}[e.key];if(d){e.preventDefault();setTall($("side").offsetHeight/innerHeight*100+d)}};
+B.toggle("capon",keep("capon")==="1");$("scap").checked=B.contains("capon");$("snap").value=napMin;$("snap").onchange=()=>{napMin=+$("snap").value;keep("nap",napMin);awake()};$("scap").onchange=()=>{B.toggle("capon",$("scap").checked);keep("capon",$("scap").checked?1:0)};
+layout();
+const muteUI=()=>{press("mute",muted);press("mmute",muted);$("wave").style.display=muted?"none":"";$("cross").style.display=muted?"":"none"};muteUI();
+$("wait").onclick=()=>{for(const k in els)release(els[k])};$("mute").onclick=()=>{muted=!muted;keep("mute",muted?1:0);muteUI();listen();if(muted){quiet()}};
+$("stop").onclick=()=>{const a=saying;if(a?.part>=0){skip.add(a.id);for(let i=line.length;i--;)if(line[i].id===a.id)line.splice(i,1)}player.pause();end();if(a)release(els[a.id])};
+/* 音量整台共用一個：滑桿、語音和影片自己的播放條，調哪裡都會記住。播放條拉到底只算那一段靜音，不記 */
+const loud=v=>{player.volume=v;for(const m of[...document.querySelectorAll(".media"),PV])setv(m,v)},setVol=v=>{loud(+v);keep("vol",v);$("vol").value=$("svol").value=v};
+document.addEventListener("volumechange",e=>{const m=e.target;if((m===PV||m.matches?.(".media"))&&m.volume!==m.vv&&m.volume)setVol(m.volume)},true);
+$("vol").value=keep("vol")??1;loud(+$("vol").value);$("vol").oninput=$("svol").oninput=e=>setVol(e.target.value);
+const tell=t=>$("set").querySelector("p span").textContent=t,[shut,save]=$("set").querySelectorAll("p button"),pace=()=>$("sspo").textContent=(+$("ssp").value).toFixed(2)+" 倍";$("ssp").oninput=pace;
+/* 設定分頁：記得上次看的那一頁。按「存起來」是每一頁一起存 */
+const TABS=[...$("stabs").children],tabTo=(b,focus)=>{for(const x of TABS){const on=x===b;x.setAttribute("aria-selected",on);x.tabIndex=on?0:-1;$(x.getAttribute("aria-controls")).hidden=!on}$("spages").scrollTop=0;keep("tab",b.id);b.scrollIntoView({block:"nearest",inline:"nearest"});if(focus)b.focus()};
+for(const b of TABS)b.onclick=()=>tabTo(b);$("stabs").onkeydown=e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(d){e.preventDefault();tabTo(TABS[(TABS.indexOf(document.activeElement)+d+TABS.length)%TABS.length],true)}};tabTo(TABS.find(b=>b.id===keep("tab"))||TABS[0]);
+/* xAI 金鑰：電腦那邊只說有沒有存，不會把金鑰送回來 */
+/* 還沒讀到帳號的清單時，先列這幾個 */
+const XM=["grok-4.3","grok-4.20-0309-non-reasoning","grok-4.5","grok-4.6","grok-4.7"];
+const xaiList=(ids,v)=>{$("sxm").replaceChildren(...[...new Set([...ids,v])].filter(Boolean).map(i=>{const o=el("option",i);o.value=i;return o}));$("sxm").value=v};
+let xmN=0;const xaiAsk=async()=>{const n=++xmN,key=$("sxk").value.trim(),T=$("sxmt");if($("strl").value!=="xai")return;if(!key&&!xaiHad){T.textContent="貼上金鑰後，會列出您的帳號能用的模型";return}T.textContent="讀取清單中";
+try{const l=(await post("/xaimodels",{key})).models;if(n!==xmN)return;if(!l.length)throw Error("清單是空的");const v=$("sxm").value;xaiList([...XM.filter(x=>l.includes(x)),...l.filter(x=>!XM.includes(x))],v);T.textContent=l.includes(v)?"這是您的帳號能用的模型":"目前選的這個不在您的帳號清單裡，不能用的話換一個"}catch(x){if(n===xmN)T.textContent="讀不到您帳號的清單（"+x.message+"），先列出常見的"}};
+$("sxk").onchange=xaiAsk;
+let xaiHad=false;const xaiUI=had=>{if(had!==undefined)xaiHad=had;$("sxai").hidden=$("strl").value!=="xai";$("sxdel").hidden=!xaiHad;$("sxk").placeholder=xaiHad?"已經存好了，要換再貼新的":"貼上金鑰";$("sxkt").textContent="在 console.x.ai 申請。用 Windows 加密後存在這台電腦，不會放進 git 和備份。小夥伴要念的話會傳到 xAI 翻譯"};$("strl").onchange=()=>{xaiUI();xaiAsk()};
+$("sxtest").onclick=async()=>{const b=$("sxtest");b.disabled=true;tell("翻譯中");try{const r=await post("/xaitest",{key:$("sxk").value.trim(),model:$("sxm").value});tell("可以用，"+r.s+" 秒："+r.ja)}catch(x){tell(x.message)}finally{b.disabled=false}};
+$("sxdel").onclick=()=>post("/settings",{xai_forget:true}).then(()=>{$("sxk").value="";xaiUI(false);xaiAsk();tell("金鑰移除了")}).catch(x=>tell(x.message));
+$("gear").onclick=async()=>{try{const r=await fetch(U("/settings"));if(!r.ok)throw 0;const d=await r.json(),S=$("sdev"),o=(v,t)=>{const n=el("option",t);n.value=v;S.append(n)};S.replaceChildren();o("","每一台");
+for(const x of d.devices)o(x.id,x.name+(x.id===DEV?"（這一台）":""));if(d.voice_on&&!d.devices.some(x=>x.id===d.voice_on))o(d.voice_on,"之前選的那台（現在沒開）");S.value=d.voice_on;
+$("sname").value=d.name;$("sref").value=d.ref_text;$("sreft").textContent=d.ref_here?"ref.wav 裡說的那句話，要一字不差":"還沒有參考音檔：把 3 到 10 秒的錄音取名 ref.wav，放進程式資料夾";for(const[i,k]of[["sgpt","gpt"],["ssvt","sovits"]]){const v=d.voices[k];$(i).replaceChildren(new Option(v.length?"請選擇":"找不到 GPT-SoVITS 的模型",""),...v.map(x=>new Option(x.split("/").pop(),x)));$(i).value=v.includes(d[k])?d[k]:""}$("ssp").value=d.speed;pace();$("smax").value=d.auto_speak_max;$("snote").value=d.translate_notes;$("strl").value=d.translator;$("sxk").value="";xaiUI(d.xai_key);xaiList(XM,d.xai_model);xaiAsk();$("snotl").hidden=$("snf").parentNode.hidden=$("sntest").hidden=!d.app;$("spushl").hidden=$("sptest").hidden=!d.phones.length;$("snk").hidden=!d.app&&!d.phones.length;$("snone").hidden=!$("snk").hidden;$("spush").value=d.push;$("spusht").textContent="會傳到："+d.phones.join("、")+"。選「顯示內容」時，訊息會經過 Expo 和 Google 的伺服器";for(const i of $("snk").querySelectorAll("[value]"))i.checked=d.notify_kinds.includes(i.value);$("snf").checked=d.notify_front;$("svp").checked=d.pace;$("snot").value=d.notify;$("ssovl").hidden=!d.sovits_here;$("ssov").checked=d.sovits_start;$("svol").value=$("vol").value;tell("");$("set").showModal();$(keep("tab")||"tab-voice").focus({focusVisible:false});facePlay();videoUI();loadClips();system();bakUI()}catch{say("設定打不開")}};
+let sys=null;const system=async()=>{sys=null;const A=$("sauto"),H=$("shttps"),L=$("slink");A.disabled=H.disabled=true;L.hidden=$("slinks").hidden=true;hideQr();$("sautot").textContent=$("shttpst").textContent="讀取中";
+try{const r=await fetch(U("/system"));if(!r.ok)throw 0;const d=await r.json(),here=!!d.https&&location.origin===d.https;sys=d;A.checked=d.autostart;A.disabled=false;$("serrt").textContent=d.errors.today?"今天有 "+d.errors.today+" 筆":d.errors.days?"今天沒有錯誤":"最近 30 天都沒有錯誤";$("serr").hidden=!(APP||/^(127\.|localhost)/.test(location.hostname));H.checked=!!d.https;H.disabled=!d.tailscale||here;
+$("sautot").textContent=d.blocked?"還差一步：在電腦上點兩下 start.bat，取消勾選「開啟這個檔案前一律詢問」，再按「執行」":"登入 Windows 後自動打開，"+(d.exe?"縮在右下角":"視窗縮到最小");
+$("shttpst").textContent=!d.tailscale?"電腦的 Tailscale 沒有開":here?"您現在就是用這個網址，要關請從電腦上關":"只有您自己的 Tailscale 裝置連得到";
+if(d.https&&!here){L.href=d.https+"/?k="+encodeURIComponent(K);L.hidden=$("slinks").hidden=false}}catch{$("sautot").textContent=$("shttpst").textContent="讀不到"}};
+/* 平板網址：複製，或做成 QR Code 給相機掃。鑰匙在裡面，所以按了才畫，關掉設定就收起來 */
+const hideQr=()=>{$("sqrb").hidden=true;$("sqrb").replaceChildren();$("sqr").textContent="顯示 QR Code";$("sqr").setAttribute("aria-expanded",false)};$("set").addEventListener("close",hideQr);
+$("scopy").onclick=()=>copy($("slink").href,tell);
+$("sqr").onclick=()=>{const B=$("sqrb");if(!B.hidden)return hideQr();const m=qrMake($("slink").href);if(!m)return tell("網址太長，做不成 QR Code，請用複製的");
+const n=m.length,N="http://www.w3.org/2000/svg",s=document.createElementNS(N,"svg"),p=document.createElementNS(N,"path");s.setAttribute("viewBox",`-4 -4 ${n+8} ${n+8}`);s.setAttribute("shape-rendering","crispEdges");s.setAttribute("role","img");s.setAttribute("aria-label","平板網址的 QR Code");
+p.setAttribute("d",m.flatMap((r,y)=>r.map((v,x)=>v?`M${x} ${y}h1v1h-1z`:"")).join(""));s.append(p);B.append(s,el("small","用平板的相機掃，會在瀏覽器打開。平板要開著 Tailscale。裡面有鑰匙，不要拍給別人"));B.hidden=false;$("sqr").textContent="收起 QR Code";$("sqr").setAttribute("aria-expanded",true);B.scrollIntoView({block:"nearest"})};
+/* 做 QR Code：最多 106 個字，錯誤修正等級 L。回傳一格一格的黑白，太長回傳 null */
+function qrMake(text,only){const b=[...new TextEncoder().encode(text)],v=[17,32,53,78,106].findIndex(k=>b.length<=k)+1;if(!v)return null;
+const n=17+4*v,D=[19,34,55,80,108][v-1],E=[7,10,15,20,26][v-1],h=[4,...[b.length,...b].flatMap(x=>[x>>4,x&15]),0],d=[];for(let i=0;i<h.length;i+=2)d.push(h[i]<<4|h[i+1]);for(let i=0;d.length<D;i++)d.push(i%2?17:236);
+const mul=(a,c)=>{let z=0;for(;c;c>>=1){if(c&1)z^=a;a=a<<1^(a>>7)*285}return z};let g=[1];for(let i=0,a=1;i<E;i++,a=mul(a,2)){const q=[...g,0];g.forEach((x,j)=>q[j+1]^=mul(x,a));g=q}
+const e=Array(E).fill(0);for(const x of d){const f=x^e.shift();e.push(0);for(let j=0;j<E;j++)e[j]^=mul(g[j+1],f)}const all=[...d,...e];
+const M=Array.from({length:n},()=>Array(n).fill(null)),box=(cx,cy,R,on)=>{for(let y=-R;y<=R;y++)for(let x=-R;x<=R;x++)if(M[cy+y]?.[cx+x]!==undefined)M[cy+y][cx+x]=on(Math.max(Math.abs(x),Math.abs(y)))};
+for(let i=0;i<n;i++)M[6][i]=M[i][6]=i%2===0;for(const[x,y]of[[3,3],[n-4,3],[3,n-4]])box(x,y,4,k=>k!==2&&k!==4);if(v>1)box(n-7,n-7,2,k=>k!==1);
+const mark=(m,k)=>{let f=8|k,q=f;for(let i=0;i<10;i++)q=q<<1^(q>>9)*1335;f=(f<<10|q)^21522;for(let i=0;i<15;i++){const o=!!(f>>i&1);if(i<6)m[i][8]=o;else if(i<8)m[i+1][8]=o;else if(i===8)m[8][7]=o;else m[8][14-i]=o;if(i<8)m[8][n-1-i]=o;else m[n-15+i][8]=o}m[n-8][8]=true};mark(M,0);
+const F=M.map(r=>r.map(x=>x!==null));let i=0;for(let r=n-1;r>0;r-=2){if(r===6)r=5;for(let k=0;k<n;k++)for(const x of[r,r-1]){const y=(r+1)&2?k:n-1-k;if(!F[y][x]){M[y][x]=!!(all[i>>3]>>(7-(i&7))&1);i++}}}
+const K=[(x,y)=>(x+y)%2,(x,y)=>y%2,x=>x%3,(x,y)=>(x+y)%3,(x,y)=>(Math.floor(x/3)+Math.floor(y/2))%2,(x,y)=>x*y%2+x*y%3,(x,y)=>(x*y%2+x*y%3)%2,(x,y)=>((x+y)%2+x*y%3)%2];
+let best=null,low=1/0;K.forEach((f,k)=>{if(only!==undefined&&k!==only)return;const m=M.map((r,y)=>r.map((x,j)=>F[y][j]?x:x!==!f(j,y)));mark(m,k);let s=0,dark=0;for(let y=0;y<n;y++)for(let x=0;x<n;x++){dark+=m[y][x];if(m[y][x]===m[y][x+1]&&m[y][x]===m[y+1]?.[x]&&m[y][x]===m[y+1]?.[x+1])s+=3}s+=Math.abs(dark/n/n-.5)*200;if(s<low){low=s;best=m}});return best}
+$("sptest").onclick=async()=>{const b=$("sptest");b.disabled=true;tell("傳送中，最多等十秒");try{await post("/system",{push_test:true});tell("傳出去了，看一下手機")}catch(x){tell(x.message)}finally{b.disabled=false}};
+$("sntest").onclick=()=>post("/system",{notify_test:true}).then(()=>tell("送出了，看右下角")).catch(x=>tell(x.message));
+/* 自動備份：硬碟選了馬上生效 */
+let bakT;const bakUI=async()=>{clearTimeout(bakT);try{const r=await fetch(U("/backup"));if(!r.ok)throw 0;const d=await r.json(),S=$("sbak"),o=(v,t)=>{const n=el("option",t);n.value=v;return n},t=new Date(d.last);S.replaceChildren(o("","不備份"),...d.drives.map(x=>o(x.n,x.n+" 槽（還有 "+x.free+" GB）")));if(d.to&&!d.drives.some(x=>x.n===d.to))S.append(o(d.to,d.to+" 槽（現在找不到）"));S.value=d.to;$("sbakn").hidden=!d.to;$("sbakn").disabled=d.busy;
+$("sbakt").textContent=!d.to?"相簿、影片、設定、程式和聲音模型，抄一份到別顆硬碟":d.busy?"備份中，可以先做別的事":(d.error?d.error+"。":"")+(d.last?"上次備份："+(t.getMonth()+1)+"/"+t.getDate()+" "+String(t.getHours()).padStart(2,0)+":"+String(t.getMinutes()).padStart(2,0):"還沒備份過")+"，放在 "+d.folder;if(d.busy&&$("set").open)bakT=setTimeout(bakUI,1500)}catch{$("sbakt").textContent="讀不到"}};
+$("sbak").onchange=()=>post("/settings",{backup:$("sbak").value}).then(bakUI).catch(x=>$("sbakt").textContent=x.message);$("sbakn").onclick=()=>post("/backup",{}).then(bakUI).catch(x=>$("sbakt").textContent=x.message);
+$("serr").onclick=()=>post("/system",{errors:true}).catch(x=>tell(x.message));
+shut.onclick=()=>$("set").close();
+save.onclick=async()=>{save.disabled=true;try{if($("strl").value==="xai"&&!xaiHad&&!$("sxk").value.trim()&&(tabTo($("tab-trans")),true))throw Error("先貼上 xAI 金鑰，或改回 LM Studio");await post("/settings",{name:$("sname").value,ref_text:$("sref").value,gpt:$("sgpt").value,sovits:$("ssvt").value,translator:$("strl").value,...$("strl").value==="xai"&&$("sxk").value.trim()?{xai_key:$("sxk").value.trim()}:{},xai_model:$("sxm").value,voice_on:$("sdev").value,speed:+$("ssp").value,auto_speak_max:$("smax").value||0,translate_notes:$("snote").value,notify:$("snot").value,push:$("spush").value,notify_kinds:[...$("snk").querySelectorAll("[value]:checked")].map(i=>i.value),notify_front:$("snf").checked,pace:$("svp").checked,sovits_start:$("ssov").checked});const c={};if(sys){if($("sauto").checked!==sys.autostart)c.autostart=$("sauto").checked;if($("shttps").checked!==!!sys.https)c.https=$("shttps").checked}
+if(Object.keys(c).length){tell("處理中");await post("/system",c);if(c.https){tell("好了，網址在上面");await system();return}}$("set").close()}catch(x){tell("沒有存到："+x.message);if(sys)system()}finally{save.disabled=false}};
+$("full").onclick=()=>{if(APP)return widen(!wide);document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>{})};
+$("go").onclick=()=>{$("go").hidden=true;listen();player.src="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";player.play().catch(()=>{});wake()};
+let qt;function wake(){B.remove("quiet");clearTimeout(qt);qt=setTimeout(()=>{if(!rec&&!B.contains("chat")&&!$("top").contains(document.activeElement))B.add("quiet")},4000)}
+for(const n of["pointermove","pointerdown","keydown"])addEventListener(n,()=>{if(document.activeElement?.classList.contains("ic")&&n!=="keydown")document.activeElement.blur();wake()});
+if(APP||PHONE)$("go").click();
+</script></body></html>
