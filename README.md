@@ -45,9 +45,19 @@
 
 1. 到 <https://gadgets.muse.ai/settings/sdk-tokens> 申請**自己的** token，先看過 [使用條款](https://gadgets.muse.ai/sdk-terms)。
 2. 把 token 存成 `token.txt`，放進程式資料夾。
-3. 把 `pair.sh`、`musegadget` 資料夾和 `token.txt` 放在隨身碟的同一個資料夾，在 Linux 上執行 `sudo bash pair.sh`，照畫面用手機的 Muse App 配對。它會安裝藍牙需要的套件，並修改那個 Linux 的藍牙設定，建議用隨身碟開的 Ubuntu 做。
+3. 把 `pair.sh`、`musegadget` 資料夾和 `token.txt` 放在隨身碟的同一個資料夾，用它開 Linux、連上網路，打開終端機執行下面的指令，再照畫面用手機的 Muse App 配對。它會安裝藍牙需要的套件，並修改那個 Linux 的藍牙設定，建議用隨身碟開的 Ubuntu 做。
+
+   檔案放在**開機用的那支隨身碟**，例如放在 `muse` 資料夾：
+
+   ```bash
+   sudo bash /cdrom/muse/pair.sh
+   ```
+
+   那支隨身碟在檔案管理員裡可能點不開，這是正常的。檔案放在別的地方的話，先打 `sudo bash `（後面有空格），再把 `pair.sh` 拖進終端機，按 Enter。
+   隨身碟裡已經有 `state` 的話要先拿掉，不然會停下來。
 4. 把隨身碟裡的 `state` 資料夾複製回程式資料夾，打開 MuseAlive。
 5. **把隨身碟裡的 `token.txt` 和 `state` 刪掉**，撿到的人能用它們連到你的 Muse。
+6. Windows 的時鐘如果差了幾個小時，到「設定 → 時間與語言 → 日期和時間」按「立即同步」。
 
 `token.txt` 和 `state` 等於你的鑰匙，**不要給別人，也不要上傳**。同一份配對同時只能開一個程式。
 
