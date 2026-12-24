@@ -9,7 +9,7 @@
 
 *GIF 沒有聲音。畫面裡的角色和對話都是示範用的，程式裡沒有附。*
 
-> **先看這裡：第一次配對需要開一次 Linux**（可以用隨身碟開 Ubuntu，不用安裝）。只做一次，之後都在 Windows 上用。Windows 不讓程式自訂藍牙名稱，手機的 Muse App 找不到，所以目前沒辦法直接在 Windows 上配對。
+> **先看這裡：第一次配對需要開一次 Linux**（可以用隨身碟開 Linux Mint，不用安裝）。只做一次，之後都在 Windows 上用。Windows 不讓程式自訂藍牙名稱，手機的 Muse App 找不到，所以目前沒辦法直接在 Windows 上配對。
 
 ## 有什麼
 
@@ -31,9 +31,18 @@
 |---|---|---|
 | Windows 10 或 11、Python 3.10 以上 | 執行程式 | 要 |
 | Muse 帳號和自己的 SDK token | 連到你的 Muse | 要 |
-| 能開 Linux 的電腦和藍牙（可以用隨身碟開 Ubuntu） | 只有配對時用一次 | 要 |
+| 有藍牙的電腦，和 **8 GB 以上的隨身碟**（用來開 Linux，做的時候會清空） | 只有配對時用一次 | 要 |
 | GPT-SoVITS 和聲音模型 | 念出聲音，用 V2 ProPlus 和 V3 測試過 | 想聽聲音才要 |
 | LM Studio 或 xAI 金鑰 | 翻成日文 | 想聽聲音才要 |
+
+**實際測試過的版本**
+
+| 項目 | 版本 |
+|---|---|
+| Windows | Windows 11 家用版 26H2 |
+| 配對用的 Linux | Linux Mint 27 "Adrien" Xfce，64 位元，用 8 GB 隨身碟開機 |
+
+Windows 10、Ubuntu 和其他 Linux 沒有測試過，不一定能用。
 
 ## 安裝
 
@@ -45,7 +54,9 @@
 
 1. 到 <https://gadgets.muse.ai/settings/sdk-tokens> 申請**自己的** token，先看過 [使用條款](https://gadgets.muse.ai/sdk-terms)。
 2. 把 token 存成 `token.txt`，放進程式資料夾。
-3. 把 `pair.sh`、`musegadget` 資料夾和 `token.txt` 放在隨身碟的同一個資料夾，用它開 Linux、連上網路，打開終端機執行下面的指令，再照畫面用手機的 Muse App 配對。它會安裝藍牙需要的套件，並修改那個 Linux 的藍牙設定，建議用隨身碟開的 Ubuntu 做。
+3. 把 `pair.sh`、`musegadget` 資料夾和 `token.txt` 放在隨身碟的同一個資料夾，用它開 Linux、連上網路，打開終端機執行下面的指令，再照畫面用手機的 Muse App 配對。它會安裝藍牙需要的套件，並修改那個 Linux 的藍牙設定，建議用隨身碟開的 Linux 做，不要用平常在用的。
+
+   還沒有開機隨身碟的話：到 [Linux Mint 官網](https://linuxmint.com/download.php) 下載 Xfce 版，用 [Rufus](https://rufus.ie/) 寫進隨身碟，**裡面原本的東西會全部清掉**。寫好之後再把上面的檔案放進去。
 
    檔案放在**開機用的那支隨身碟**，例如放在 `muse` 資料夾：
 
